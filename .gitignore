@@ -1,0 +1,13 @@
+# OS / editor cruft
+.DS_Store
+Thumbs.db
+*.log
+.vscode/
+.idea/
+
+# secrets — never commit (Supabase service-role key, Stripe keys, webhook secret)
+.env
+.env.*
+!.env.example
+node_modules/
+.next/
