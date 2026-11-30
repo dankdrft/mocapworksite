@@ -120,6 +120,81 @@ function addBody(bones, L, mats) {
 }
 
 // ---------------------------------------------------------------------------
+// hands
+// ---------------------------------------------------------------------------
+// The capture skeleton's fingers are five straight spokes lying flat in one
+// plane, thumb included. A figure built like that cannot show whether the
+// engine is pressing a character's hand into that shape, so the test hands are
+// built the way a modelled hand really is: knuckles fanned across the palm, a
+// thumb set round it, and every finger already a little curled at rest.
+//   at    where the knuckle sits from the wrist: along the hand, out of the
+//         palm, and across it toward the index finger
+//   fan   how far round the palm the finger is set, degrees
+//   roll  how far it is turned out of the plane of the palm
+//   curl  how far each of its three joints is bent before the motion touches it
+//   len   the three segment lengths, metres
+const HAND = {
+  Thumb: { at: [0.028, -0.010, 0.026], fan: 36, roll: 48, curl: [8, 12, 10], len: [0.041, 0.032, 0.025] },
+  Index: { at: [0.088, 0, 0.022], fan: 6, roll: 4, curl: [11, 26, 20], len: [0.043, 0.026, 0.020] },
+  Middle: { at: [0.090, 0, 0.006], fan: 0, roll: 0, curl: [12, 28, 22], len: [0.047, 0.029, 0.021] },
+  Ring: { at: [0.086, 0, -0.009], fan: -6, roll: -4, curl: [13, 29, 23], len: [0.043, 0.027, 0.020] },
+  Little: { at: [0.078, 0, -0.026], fan: -14, roll: -8, curl: [14, 30, 24], len: [0.034, 0.021, 0.017] },
+};
+
+const _X = new THREE.Vector3(1, 0, 0);
+const _Y = new THREE.Vector3(0, 1, 0);
+const _Z = new THREE.Vector3(0, 0, 1);
+
+/**
+ * Hang five fingers off a hand bone that points along k * x in the T-pose.
+ * The bones are made in `flat` (which stands at the origin, so their transforms
+ * are world ones) and then attached down the chain.
+ *   name  (finger, segment) -> bone name
+ *   nubs  end each finger with a bone repeating its parent's name, which is
+ *         what Character Creator and iClone write
+ *   rnd   rolls each bone about its own length, which must not matter
+ */
+function addFingers(flat, hand, elbow, k, name, nubs, rnd) {
+  const d2r = THREE.MathUtils.degToRad;
+  const at = hand.getWorldPosition(new THREE.Vector3());
+  // the hand is laid out for a T-pose arm, so follow the arm wherever it is
+  const turn = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(k, 0, 0),
+    at.clone().sub(elbow.getWorldPosition(new THREE.Vector3())).normalize());
+  for (const [finger, a] of Object.entries(HAND)) {
+    const tip = at.clone().add(new THREE.Vector3(k * a.at[0], a.at[1], a.at[2]).applyQuaternion(turn));
+    const chain = [];
+    let bent = 0;
+    for (let i = 0; i < 3; i++) {
+      bent += a.curl[i];
+      const dir = new THREE.Vector3(k, 0, 0)
+        .applyAxisAngle(_Z, -k * d2r(bent))          // curled in toward the palm
+        .applyAxisAngle(_Y, -k * d2r(a.fan))         // fanned across the knuckles
+        .applyAxisAngle(_X, d2r(a.roll))             // turned out of the palm
+        .applyQuaternion(turn)
+        .normalize();
+      const b = new THREE.Bone();
+      b.name = name(finger, i + 1);
+      b.position.copy(tip);
+      b.quaternion.setFromUnitVectors(_Y, dir).multiply(
+        new THREE.Quaternion().setFromAxisAngle(_Y, rnd() * 6.283));
+      flat.add(b);
+      chain.push(b);
+      tip.addScaledVector(dir, a.len[i]);
+    }
+    const end = new THREE.Bone();
+    end.name = nubs ? chain[2].name : `${chain[2].name}_end`;
+    end.position.copy(tip);
+    end.quaternion.copy(chain[2].quaternion);
+    flat.add(end);
+    chain.push(end);
+    flat.updateMatrixWorld(true);
+    let parent = hand;
+    for (const b of chain) { parent.attach(b); parent = b; }
+    flat.updateMatrixWorld(true);
+  }
+}
+
+// ---------------------------------------------------------------------------
 // other people's skeletons
 // ---------------------------------------------------------------------------
 // {S} = Left/Right, {s} = l/r, {L} = L/R.  `chain`: bones that sit between a
@@ -133,6 +208,7 @@ const SCHEMES = {
       Shoulder: '{S}Shoulder', UpperArm: '{S}Arm', LowerArm: '{S}ForeArm', Hand: '{S}Hand',
       UpperLeg: '{S}UpLeg', LowerLeg: '{S}Leg', Foot: '{S}Foot', Toes: '{S}ToeBase',
     },
+    finger: '{S}Hand{F}{i}',
     side: { Hand: ['{S}HandIndex1', '{S}HandThumb1'], Toes: ['{S}Toe_End'], head: ['HeadTop_End'] },
   },
   unreal: {
@@ -142,6 +218,7 @@ const SCHEMES = {
       Shoulder: 'clavicle_{s}', UpperArm: 'upperarm_{s}', LowerArm: 'lowerarm_{s}', Hand: 'hand_{s}',
       UpperLeg: 'thigh_{s}', LowerLeg: 'calf_{s}', Foot: 'foot_{s}', Toes: 'ball_{s}',
     },
+    finger: '{f}_0{i}_{s}', words: { Little: 'Pinky' },
     side: {
       UpperArm: ['upperarm_twist_01_{s}'], LowerArm: ['lowerarm_twist_01_{s}'], UpperLeg: ['thigh_twist_01_{s}'],
       Hand: ['index_01_{s}', 'thumb_01_{s}'],
@@ -154,6 +231,7 @@ const SCHEMES = {
       Shoulder: '{s}Collar', UpperArm: '{s}ShldrBend', LowerArm: '{s}ForearmBend', Hand: '{s}Hand',
       UpperLeg: '{s}ThighBend', LowerLeg: '{s}Shin', Foot: '{s}Foot', Toes: '{s}Toe',
     },
+    finger: '{s}{F}{i}', words: { Middle: 'Mid', Little: 'Pinky' },
     chain: {
       LowerArm: ['{s}ShldrTwist'], Hand: ['{s}ForearmTwist'], LowerLeg: ['{s}ThighTwist'], Toes: ['{s}Metatarsals'],
       UpperLeg: ['pelvis'], head: ['neckUpper'],
@@ -167,6 +245,7 @@ const SCHEMES = {
       Shoulder: 'shoulder{L}', UpperArm: 'upper_arm{L}', LowerArm: 'forearm{L}', Hand: 'hand{L}',
       UpperLeg: 'thigh{L}', LowerLeg: 'shin{L}', Foot: 'foot{L}', Toes: 'toe{L}',
     },
+    finger: '{f}0{i}{L}',
     chain: { LowerArm: ['upper_arm{L}001'], Hand: ['forearm{L}001'], LowerLeg: ['thigh{L}001'], Foot: ['shin{L}001'] },
     side: { Hand: ['f_index01{L}', 'thumb01{L}', 'palm01{L}'], Foot: ['heel02{L}'] },
   },
@@ -177,6 +256,7 @@ const SCHEMES = {
       Shoulder: 'CC_Base_{L}_Clavicle', UpperArm: 'CC_Base_{L}_Upperarm', LowerArm: 'CC_Base_{L}_Forearm', Hand: 'CC_Base_{L}_Hand',
       UpperLeg: 'CC_Base_{L}_Thigh', LowerLeg: 'CC_Base_{L}_Calf', Foot: 'CC_Base_{L}_Foot', Toes: 'CC_Base_{L}_ToeBase',
     },
+    finger: 'CC_Base_{L}_{F}{i}', words: { Middle: 'Mid', Little: 'Pinky' },
     chain: { UpperLeg: ['CC_Base_Pelvis'], head: ['CC_Base_NeckTwist02'] },
     side: {
       UpperArm: ['CC_Base_{L}_UpperarmTwist01'], LowerArm: ['CC_Base_{L}_ForearmTwist01', 'CC_Base_{L}_ElbowShareBone'],
@@ -199,6 +279,7 @@ const SCHEMES = {
       Shoulder: 'J_Bip_{L}_Shoulder', UpperArm: 'J_Bip_{L}_UpperArm', LowerArm: 'J_Bip_{L}_LowerArm', Hand: 'J_Bip_{L}_Hand',
       UpperLeg: 'J_Bip_{L}_UpperLeg', LowerLeg: 'J_Bip_{L}_LowerLeg', Foot: 'J_Bip_{L}_Foot', Toes: 'J_Bip_{L}_ToeBase',
     },
+    finger: 'J_Bip_{L}_{F}{i}',
     side: { Hand: ['J_Bip_{L}_Index1', 'J_Bip_{L}_Thumb1'], head: ['J_Adj_L_FaceEye', 'J_Sec_Hair1_01'] },
   },
 };
@@ -244,6 +325,8 @@ function aPose(bones, deg) {
  *   axes         how bones are turned at rest: 'world', 'y' (Y down the bone), 'x', 'random'
  *   model        'plain', 'zup-cm' (Z up, centimetres, facing -Y), 'turned' (facing some other way, off centre)
  *   armature     'plain' or 'scaled' (armature at 0.01 with a root bone at 100)
+ *   hands        true for five real fingers a side, 'nubs' to end each with a
+ *                bone repeating its parent's name
  *   proportions  { legs, arms, torso, width } multipliers
  * Returns an Object3D. `userData.expected` maps each joint to the bone that plays it.
  */
@@ -268,6 +351,12 @@ export function makeFigure(opts = {}) {
   rig.updateMatrixWorld(true);
   const plain = !scheme.names && (opts.axes || 'world') === 'world' && !opts.model && !opts.armature;
   if (plain) {
+    if (opts.hands) {
+      const r = seeded(opts.seed ?? 7);
+      for (const [s, k] of [['left', 1], ['right', -1]]) {
+        addFingers(rig, bones[`${s}Hand`], bones[`${s}LowerArm`], k, (f, i) => `${s}${f}${i}`, opts.hands === 'nubs', r);
+      }
+    }
     rig.userData.expected = { ...bones };
     return rig;
   }
@@ -341,11 +430,29 @@ export function makeFigure(opts = {}) {
     if (parent) parent.attach(made[j]);
     for (const m of bones[j].children.filter((c) => !c.isBone)) made[j].attach(m);
   }
+  if (opts.hands) {
+    for (const [s, k] of [['left', 1], ['right', -1]]) {
+      const name = (f, i) => {
+        const word = (scheme.words && scheme.words[f]) || f;
+        return (scheme.prefix || '') + fill(scheme.finger || '{S}{F}{i}', s)
+          .replace('{F}', word).replace('{f}', word.toLowerCase()).replace('{i}', i);
+      };
+      addFingers(flat, made[`${s}Hand`], made[`${s}LowerArm`], k, name, opts.hands === 'nubs', rnd);
+    }
+  }
   for (const j of BODY) {
     const [side, part] = sideOf(j);
+    // the stand-in finger bones are not wanted where real hands have been built
+    if (opts.hands && /Hand/.test(part)) continue;
     for (const template of (scheme.side && scheme.side[side ? part : j]) || []) {
-      const leaf = bone((scheme.prefix || '') + fill(template, side),
-        wp(made[j]).add(new THREE.Vector3(rnd() - 0.5, rnd() - 0.5, rnd() - 0.5).multiplyScalar(0.08)), wq(made[j]));
+      const name = (scheme.prefix || '') + fill(template, side);
+      // a twist bone belongs part of the way down the limb, which is the whole
+      // point of it: anywhere else there is no share of the roll to take
+      const next = /twist|roll|share/i.test(name) && BODY.find((c) => JOINT_PARENT[c] === j);
+      const where = next
+        ? wp(made[j]).lerp(wp(made[next]), 0.3 + 0.4 * rnd())
+        : wp(made[j]).add(new THREE.Vector3(rnd() - 0.5, rnd() - 0.5, rnd() - 0.5).multiplyScalar(0.08));
+      const leaf = bone(name, where, wq(made[j]));
       flat.updateMatrixWorld(true);
       made[j].attach(leaf);
     }

@@ -265,6 +265,8 @@ export class Player {
 // working out which bone is which
 // ---------------------------------------------------------------------------
 const HELPER = /twist|roll|share|helper|adjust|corrective|offset|(^|[^a-z])ik([^a-z]|$)|pole|nub$|socket|weapon|attach/;
+/** Of those, the ones that exist to spread a limb's roll along the skin. */
+const TWIST = /twist|roll|share/i;
 const FINGER = /thumb|index|middle|ring|pinky|pinkie|little|finger|carpal/;
 const nameCache = new Map();
 let shared = '';        // what nearly every bone name of the character being matched starts with
@@ -490,6 +492,8 @@ export function autoMap(root) {
 const _v1 = new THREE.Vector3();
 const _v2 = new THREE.Vector3();
 const _q1 = new THREE.Quaternion();
+const _q2 = new THREE.Quaternion();
+const _q3 = new THREE.Quaternion();
 const _m = new THREE.Matrix4();
 const _box = new THREE.Box3();
 
@@ -641,19 +645,48 @@ export class Retargeter {
     const m = this.map;
     const swing = {};
     const rest = {};
-    const want = (j) => (this.restDirs && this.restDirs[j]) || ALIGN[j] || null;
     // the bone a segment points at: its next joint, or for a fingertip
     // whatever leaf the rig leaves there
     const childOf = (j) => (CHILD[j] && m[CHILD[j]]) || (TIPPED.has(j) ? m[j].children.find((c) => c.isBone) : null);
+    const dirOf = (j) => {
+      const c = m[j] && childOf(j);
+      if (!c) return null;
+      const v = worldPos(c).sub(worldPos(m[j]));
+      return v.lengthSq() > 1e-12 ? v.normalize() : null;
+    };
+    // Where a knuckle sits is the character's own hand: how wide it fans, and
+    // how far round the palm its thumb is set. The motion was captured on a
+    // solving skeleton whose fingers are five straight spokes lying flat, so it
+    // has nothing to say about any of that and must not be allowed to. Each
+    // finger is therefore turned onto this character's own knuckle, and only
+    // the bend the motion holds beyond the knuckle is carried over. Without
+    // the turn a thumb gets pressed flat into the palm; without the carrying
+    // over, a hand that rests half curled stays half curled under the animation.
+    const onKnuckle = {};
+    for (const j of this.restDirs ? FINGER_JOINTS : []) {
+      if (!j.endsWith('1') || !this.restDirs[j]) continue;
+      const d = dirOf(j);
+      if (d) onKnuckle[j.slice(0, -1)] = new THREE.Quaternion().setFromUnitVectors(_v2.fromArray(this.restDirs[j]).normalize(), d);
+    }
+    const want = (j) => {
+      const a = (this.restDirs && this.restDirs[j]) || ALIGN[j];
+      if (!a) return null;
+      const v = new THREE.Vector3().fromArray(a).normalize();
+      const q = onKnuckle[j.slice(0, -1)];
+      if (!q) return v;
+      // back onto this character's own knuckle, then round with the hand,
+      // which has just been straightened along the arm
+      const s = j.startsWith('left') ? 'left' : 'right';
+      const carry = swing[`${s}Hand`] || swing[`${s}LowerArm`];
+      v.applyQuaternion(q);
+      return carry ? v.applyQuaternion(carry) : v;
+    };
     for (const j of JOINTS) {
       if (!m[j]) continue;
       rest[j] = worldQuat(m[j]);
       const a = want(j);
-      const c = a && childOf(j);
-      if (c) {
-        _v1.copy(worldPos(c)).sub(worldPos(m[j]));
-        if (_v1.lengthSq() > 1e-12) swing[j] = align(_v1, _v2.fromArray(a));
-      }
+      const d = a && dirOf(j);
+      if (d) swing[j] = align(d, a);
     }
     const neutral = {};
     for (const j of JOINTS) {
@@ -699,6 +732,41 @@ export class Retargeter {
       for (const c of o.children) if (needed.has(c)) visit(c, index);
     };
     visit(m.hips, -1);
+
+    // Twist bones: the helpers a rig hangs along a limb so the skin winds
+    // gradually instead of all at one joint. Nothing was driving them, so the
+    // whole of a forearm's pronation landed at the wrist and the mesh creased
+    // at the elbow. Each is given the share of the turn that belongs where it
+    // sits along the limb, which is plain geometry below an elbow or a knee:
+    // those are hinges, so every bit of roll under them is the next joint's.
+    // What a rig wants of an upper arm's twist bone is the rig's own business,
+    // so those are left where they rest.
+    const at = new Map(this.nodes.map((n, i) => [n.o, i]));
+    const held = new Set(Object.values(m));
+    this.twists = [];
+    for (const j of ['leftLowerArm', 'rightLowerArm', 'leftLowerLeg', 'rightLowerLeg']) {
+      const L = m[j], C = m[CHILD[j]];
+      if (!L || !C || !ALIGN[j] || at.get(L) === undefined || at.get(C) === undefined) continue;
+      const from = worldPos(L);
+      const span = worldPos(C).sub(from);
+      const len = span.length();
+      if (len < 1e-6) continue;
+      const inL = neutral[j].clone().invert();
+      for (const t of L.children) {
+        if (!t.isBone || held.has(t) || !TWIST.test(t.name)) continue;
+        let carries = false;
+        t.traverse((o) => { if (held.has(o)) carries = true; });
+        if (carries) continue;              // a joint hangs below it: turning it would turn that
+        const share = THREE.MathUtils.clamp(worldPos(t).sub(from).dot(span) / (len * len), 0, 1);
+        if (share < 0.05) continue;         // sitting on the joint itself, with nothing to share
+        this.twists.push({
+          bone: t, rest: t.quaternion.clone(), share,
+          limb: at.get(L), child: at.get(C),
+          axis: _v2.fromArray(ALIGN[j]).applyQuaternion(inL).clone(),
+          was: inL.clone().multiply(neutral[CHILD[j]]),
+        });
+      }
+    }
   }
 
   /** Put the character back in its rest pose. */
@@ -722,6 +790,15 @@ export class Retargeter {
         n.o.quaternion.copy(n.local);
         n.world.copy(pw).multiply(n.local);
       }
+    }
+    for (const t of this.twists) {
+      // how far the joint below has rolled about the limb since the rest pose,
+      // seen from the limb itself
+      _q1.copy(nodes[t.limb].world).invert().multiply(nodes[t.child].world).multiply(_q2.copy(t.was).invert());
+      const along = t.axis.dot(_v1.set(_q1.x, _q1.y, _q1.z));
+      _q2.set(t.axis.x * along, t.axis.y * along, t.axis.z * along, _q1.w);
+      if (_q2.lengthSq() < 1e-12) _q2.identity(); else _q2.normalize();
+      t.bone.quaternion.copy(_q3.identity().slerp(_q2, t.share)).multiply(t.rest);
     }
     _v1.copy(pose.pos).multiplyScalar(this.leg);
     _v1.y += this.ankle;
