@@ -289,5 +289,58 @@ export function selfTest(motions) {
       lowestFootJointMm: +(lowest * 1000).toFixed(1),
     });
   }
+  results.push(standCheck(motions[0]));
   return { ok: results.every((r) => r.ok), results };
+}
+
+/**
+ * A character must come out the same wherever it was standing when it was
+ * given a new animation.
+ *
+ * The viewer stands each performer on a wrapper it can slide and turn, and
+ * half of a pair is turned a long way round to face its partner. The reference
+ * pose was being measured through that turn, so picking another animation
+ * while a pair was up left the performer with limbs straightened towards the
+ * wrong front: arms pinned to the body and wrung, on every animation after
+ * it, until the page was reloaded. None of the rigs above could show it,
+ * because none of them was ever stood anywhere but the origin.
+ */
+export function standCheck(motion) {
+  const opts = { scheme: 'mixamo', axes: 'y', hands: true };
+  const open = new Retargeter(makeFigure(opts));
+  const stood = new Retargeter(makeFigure(opts));
+  const stand = new THREE.Group();
+  stand.add(stood.group);
+  // as a pair leaves it: turned most of the way round and off to one side
+  stand.position.set(1.1, 0, -0.7);
+  stand.rotation.y = 2.6;
+  stand.updateMatrixWorld(true);
+  open.setReference(motion.rest);
+  stood.setReference(motion.rest);
+  // and then put back, which is what loading a single animation does
+  stand.position.set(0, 0, 0);
+  stand.rotation.y = 0;
+  const pose = new Pose();
+  let worstDeg = 0, worstMm = 0, at = '';
+  for (let i = 0; i < 12; i++) {
+    sampleMotion(motion, (motion.duration * (i + 0.5)) / 12, pose);
+    open.apply(pose);
+    stood.apply(pose);
+    open.group.updateMatrixWorld(true);
+    stand.updateMatrixWorld(true);
+    for (const j of JOINTS) {
+      if (!open.map[j] || !stood.map[j]) continue;
+      const deg = THREE.MathUtils.radToDeg(wq(open.map[j]).angleTo(wq(stood.map[j])));
+      const mm = wp(open.map[j]).distanceTo(wp(stood.map[j])) * 1000;
+      if (deg > worstDeg) { worstDeg = deg; at = j; }
+      worstMm = Math.max(worstMm, mm);
+    }
+  }
+  return {
+    id: 'Given a new animation while stood turned and off to one side of the stage',
+    ok: stood.group.parent === stand && worstDeg < 0.05 && worstMm < 0.5,
+    worstJointTurnDeg: +worstDeg.toFixed(3),
+    worstJointAt: at,
+    worstJointOffsetMm: +worstMm.toFixed(2),
+  };
 }

@@ -672,8 +672,24 @@ export class Retargeter {
   setReference(rest) {
     this.restDirs = rest || null;
     this.reset();
-    this.group.updateMatrixWorld(true);
-    this._measure();
+    // Measured with nothing above the character, exactly as setMap does.
+    // Everything _measure records -- which way each limb rests, how the hips'
+    // parent is turned, where the floor is -- is read in world space and then
+    // used as if the character stood at the origin facing front. That is only
+    // true while nothing above it is turned. A viewer that stands a performer
+    // somewhere on its stage (half of a pair is turned to face its partner)
+    // and then changes animation was getting a reference pose measured through
+    // that turn: every limb straightened towards the wrong front, arms pinned
+    // and wrung by however far the performer had been turned.
+    const g = this.group;
+    const parent = g.parent;
+    if (parent) parent.remove(g);
+    try {
+      g.updateMatrixWorld(true);
+      this._measure();
+    } finally {
+      if (parent) parent.add(g);
+    }
   }
 
   _measure() {
