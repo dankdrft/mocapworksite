@@ -49,23 +49,35 @@ export async function sourceCheck(fbxUrl, motion) {
     'leftThumb3', 'leftIndex3', 'leftLittle3', 'rightThumb3', 'rightIndex3', 'rightLittle3'].filter((j) => mapA[j] && rt.map[j]);
   const pose = new Pose();
   let worst = 0, worstPair = '', sum = 0, n = 0, travel = 0, prevA = null, prevB = null, moved = 0, movedB = 0;
-  // How far each bone has turned since the first frame, on the take's own
-  // animation and on the preview. Distances between joints cannot see a bone
-  // wrung around its own length, which is exactly what makes an elbow look
-  // twisted, so compare the whole turn and not just where the joints land.
+  // How far each bone is wrung around its own length. Distances between joints
+  // cannot see that, and it is exactly what makes an elbow look twisted.
+  //
+  // Measured as one number per bone: the turn about its own axis relative to
+  // its parent. An earlier version of this compared whole rotations between
+  // the two rigs, which looked rigorous and was not: the preview turns the
+  // body to face front, so the two were expressed in frames a quarter turn
+  // apart, and conjugating one by the other inflated every reading until a
+  // faithful take measured 180 degrees out. A scalar twist has no frame to be
+  // wrong about. Whatever constant each bone comes out with is the reference
+  // pose the two rigs were built from; what matters is whether it stays put,
+  // so the constant is taken out and what is left is reported.
   const turning = ['leftUpperArm', 'leftLowerArm', 'rightUpperArm', 'rightLowerArm', 'leftHand', 'rightHand',
     'leftUpperLeg', 'leftLowerLeg', 'rightUpperLeg', 'rightLowerLeg', 'chest', 'head'].filter((j) => mapA[j] && rt.map[j]);
-  // measured inside each rig, since the preview stands its character up facing
-  // the front and the take is in whatever direction it was captured
-  const inRig = (root) => {
-    const r = wq(root).invert();
-    return (bone) => r.clone().multiply(wq(bone));
+  // the bone's own length, in its own frame, taken from where its child rests
+  const axisOf = (bone) => {
+    const kid = bone.children.find((c) => c.isBone);
+    const v = kid ? kid.position.clone() : new THREE.Vector3(0, 1, 0);
+    return v.lengthSq() < 1e-12 ? new THREE.Vector3(0, 1, 0) : v.normalize();
   };
-  const localA = inRig(a);
-  const localB = inRig(rt.character);
-  const since = (q, first) => q.multiply(first.clone().invert());
-  const first = {};
-  let worstTurn = 0, worstTurnAt = '';
+  const twist = (bone, axis) => {
+    const q = bone.quaternion;                       // relative to its parent
+    const d = axis.x * q.x + axis.y * q.y + axis.z * q.z;
+    const len = Math.abs(d);                         // |d * axis|, axis is unit
+    return THREE.MathUtils.radToDeg(2 * Math.atan2(d >= 0 ? len : -len, q.w));
+  };
+  const wrap = (deg) => ((deg + 180) % 360 + 360) % 360 - 180;
+  const axisA = {}, axisB = {}, drift = {};
+  for (const j of turning) { axisA[j] = axisOf(mapA[j]); axisB[j] = axisOf(rt.map[j]); drift[j] = []; }
   const steps = 80;
   for (let i = 0; i < steps; i++) {
     const t = (motion.duration * i) / (steps - 1);
@@ -74,15 +86,7 @@ export async function sourceCheck(fbxUrl, motion) {
     sampleMotion(motion, t, pose);
     rt.apply(pose);
     rt.group.updateMatrixWorld(true);
-    for (const j of turning) {
-      if (i === 0) {
-        first[j] = [localA(mapA[j]), localB(rt.map[j])];
-        continue;
-      }
-      const d = THREE.MathUtils.radToDeg(
-        since(localA(mapA[j]), first[j][0]).angleTo(since(localB(rt.map[j]), first[j][1])));
-      if (d > worstTurn) { worstTurn = d; worstTurnAt = `${j} at ${t.toFixed(2)} s`; }
-    }
+    for (const j of turning) drift[j].push([t, wrap(twist(rt.map[j], axisB[j]) - twist(mapA[j], axisA[j]))]);
     const pa = names.map((j) => wp(mapA[j]));
     const pb = names.map((j) => wp(rt.map[j]).divideScalar(scale));
     for (let x = 0; x < names.length; x++) {
@@ -102,10 +106,24 @@ export async function sourceCheck(fbxUrl, motion) {
     prevA = pa[h];
     prevB = pb[h];
   }
+  // the twist each bone holds against the take, once its constant is removed
+  let worstTurn = 0, worstTurnAt = '', turnSum = 0, turnN = 0, worstHold = 0, worstHoldAt = '';
+  for (const j of turning) {
+    const d = drift[j];
+    const mid = d.reduce((acc, [, v]) => acc + v, 0) / d.length;
+    if (Math.abs(wrap(mid)) > worstHold) { worstHold = Math.abs(wrap(mid)); worstHoldAt = j; }
+    for (const [t, v] of d) {
+      const off = Math.abs(wrap(v - mid));
+      turnSum += off;
+      turnN += 1;
+      if (off > worstTurn) { worstTurn = off; worstTurnAt = `${j} at ${t.toFixed(2)} s`; }
+    }
+  }
   return {
     bones: listBones(b).length, matched: Object.keys(rt.map).length, clipSeconds: +clip.duration.toFixed(2), clipStart: t0,
     meanShapeError: +(sum / n).toFixed(3), worstShapeError: +worst.toFixed(3), worstPair,
-    worstTurnErrorDeg: +worstTurn.toFixed(2), worstTurnAt,
+    meanTwistErrorDeg: +(turnSum / turnN).toFixed(3), worstTwistErrorDeg: +worstTurn.toFixed(2), worstTwistAt: worstTurnAt,
+    biggestRestOffsetDeg: +worstHold.toFixed(1), biggestRestOffsetAt: worstHoldAt,
     hipsTravelled: +moved.toFixed(1), travelRatio: +(movedB / moved).toFixed(4), worstStepTravelError: +travel.toFixed(3),
     leg: +(rt.leg / scale).toFixed(2), ankle: +(rt.ankle / scale).toFixed(2), units: 'the take\'s own units (cm)',
   };
