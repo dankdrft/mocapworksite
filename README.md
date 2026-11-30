@@ -1,36 +1,42 @@
 # MocapWork — mocapwork.com
 
-Pre-launch homepage for MocapWork, a premium motion-capture animation marketplace.
+The website for MocapWork, a marketplace of studio-captured motion capture animation.
 
-## Current state: Phase 1 (pre-launch)
-This repo is the **static pre-launch page** — it captures a waitlist and custom-capture
-requests. The storefront (catalog, accounts, cart, Stripe checkout, signed downloads) is
-Phase 2: a Next.js + Supabase + Stripe build that will replace this page, deployed on Vercel.
+## What is here
 
-The fake storefront elements (cart, live prices, "240 animations" grid, filters, sign-in)
-were intentionally removed so we don't advertise a store that can't fulfill yet.
+The site is static: plain HTML, CSS and JavaScript, with no build step.
 
-## Before it goes live: wire the forms
-Both forms POST to `https://formspree.io/f/YOUR_FORM_ID` — replace `YOUR_FORM_ID` in
-`index.html` (two places) with your real Formspree form id, OR swap the `action` for a
-Supabase insert endpoint. Until then, submitting shows "Form endpoint not configured yet."
+- **Home page** (`index.html`): pre-launch page. The figure behind the headline plays a real capture live, and a small window changes which one. The waitlist and custom-capture forms save to Supabase.
+- **Live preview** (`preview/`): visitors load their own rigged character and watch MocapWork animations on it. It plays reduced "preview-grade" motion, never the product files, and has no export.
+- **Staff page** (`staff/`): sign-in only. Staff queue a customer's takes for cleaning, send download links, and read the waitlist and custom requests.
 
-## Hosting
-GitHub Pages, custom domain `mocapwork.com` (see `CNAME`).
-
-- Apex `mocapwork.com` → GitHub Pages A records `185.199.108–111.153` (already in place at GoDaddy).
-- `www.mocapwork.com` → CNAME to `<your-username>.github.io`.
-- Delete the old `google-site-verification` TXT record at GoDaddy (former developer's Search Console).
-- No email/MX configured — nothing to preserve.
+The storefront (catalogue, accounts, checkout, downloads) is not built yet.
 
 ## Files
+
 ```
-index.html   pre-launch homepage
-404.html     branded not-found page
-CNAME        custom domain for GitHub Pages
+index.html            home page
+404.html              not-found page
+assets/site.css       the whole look: colours, type, buttons, cards, forms
+assets/forms.js       the home page's two forms
+assets/supabase-public.js   the Supabase project's address and public key
+preview/              live preview: engine, 3D stage, hero, mannequin, preview motions
+staff/                staff page
+supabase/             database setup, run once in the Supabase SQL editor
+CNAME                 custom domain for GitHub Pages
+_config.yml           keeps this README, supabase/ and test files off the website
 ```
 
-## Design system
-Shared with The Factory. Palette black/grey/white + single green accent (`--accent:#A3E635`).
-Display Oswald (uppercase), body Inter, mono JetBrains Mono. Green corner-ticks, mono unit-code
-rows, hairline borders. When porting to Next.js, carry these tokens over verbatim.
+## Back end
+
+One Supabase project holds the staff list, the cleaning jobs and their files, the waitlist and the custom requests. The rules in `supabase/` decide who can do what: a visitor can only add a waitlist entry or a request, and only people on the staff list can read anything.
+
+The website carries only the project's address and its publishable key, which are public by design. The secret key is never in this repository. It lives on the studio PC that runs the cleaning worker.
+
+## Hosting
+
+GitHub Pages from the `main` branch, custom domain `mocapwork.com` (see `CNAME`). Pushing to `main` publishes.
+
+## Look
+
+Black, a single lime accent (`#A3E635`), hairline borders and square corners everywhere. Headlines are Archivo set wide and bold, body text is Inter, labels are JetBrains Mono capitals. Change the look in `assets/site.css`.
