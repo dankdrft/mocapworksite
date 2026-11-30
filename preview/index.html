@@ -69,7 +69,7 @@
   #stage{flex:1;min-height:0;position:relative;overflow:hidden;cursor:grab}
   #stage:active{cursor:grabbing}
   #selftest{position:absolute;inset:12px;overflow:auto;background:rgba(11,11,11,.94);border:1px solid var(--line-2);padding:14px;font-family:var(--mono);font-size:11px;color:var(--text-2);white-space:pre-wrap;z-index:5}
-  .hintbar{position:absolute;left:14px;bottom:12px;pointer-events:none}
+  .hintbar{position:absolute;left:14px;right:14px;bottom:12px;pointer-events:none;line-height:1.7}
 
   .transport{flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;padding:8px 14px 12px;border-top:1px solid var(--line);background:var(--surface)}
   .transport .spacer{flex:1}
@@ -155,7 +155,7 @@
   <section class="center">
     <div id="stage">
       <pre id="selftest" hidden></pre>
-      <span class="hintbar mono">Drag to look around · scroll to zoom</span>
+      <span class="hintbar mono">Drag to orbit · right-drag to pan · scroll to zoom · double-click to set the pivot · click a performer to move them</span>
     </div>
     <div class="transport">
       <div id="scrub" role="slider" aria-label="Position in the animation"><div class="track"><div id="fill"></div></div><div id="handle"></div></div>
@@ -177,6 +177,12 @@
           <button class="gaplabel mono" id="gapval" type="button"
                   title="Put them back where they really stood">True spacing</button>
         </span>
+        <div class="group">
+          <button class="btn on" id="movemode" type="button" title="Click a performer, then drag the handles to slide them about the floor">Move</button>
+          <button class="btn" id="turnmode" type="button" title="Click a performer, then drag the ring to turn them">Turn</button>
+        </div>
+        <button class="btn" id="resetplace" type="button" hidden title="Put everyone back where the recording had them">Reset placement</button>
+        <button class="btn" id="follow" type="button" title="Keep the camera on the performer instead of leaving it on the scene">Follow</button>
         <button class="btn" id="bones" type="button" title="Draw the skeleton over the character">Bones</button>
     </div>
   </section>

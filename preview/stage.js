@@ -3,6 +3,7 @@
 // controls; the home page hero uses it as a backdrop that takes no input.
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { TransformControls } from 'three/addons/controls/TransformControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { JOINTS, JOINT_PARENT, Player } from './engine.js';
 
@@ -12,6 +13,8 @@ const CELL = 0.5;
 
 const _v = new THREE.Vector3();
 const _d = new THREE.Vector3();
+const _p = new THREE.Vector3();
+const _ndc = new THREE.Vector2();
 
 /** A stick figure drawn through a character's matched joints. */
 class BoneLines extends THREE.LineSegments {
@@ -48,6 +51,20 @@ class BoneLines extends THREE.LineSegments {
   }
 }
 
+/** A square drawn on the floor under whichever performer is selected. */
+function marker() {
+  const g = new THREE.BufferGeometry();
+  const r = 0.42;
+  g.setAttribute('position', new THREE.Float32BufferAttribute([
+    -r, 0, -r, r, 0, -r, r, 0, -r, r, 0, r, r, 0, r, -r, 0, r, -r, 0, r, -r, 0, -r,
+  ], 3));
+  const m = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: ACCENT, transparent: true, opacity: 0.85 }));
+  m.position.y = 0.004;
+  m.visible = false;
+  m.frustumCulled = false;
+  return m;
+}
+
 export class Stage {
   /**
    * @param {HTMLElement} el  the element to fill
@@ -55,17 +72,23 @@ export class Stage {
    *   transparent    let the page show through behind the floor
    *   controls       false for a backdrop that takes no mouse input
    *   maxPixelRatio  cap on device pixel ratio (default 2)
+   *   follow         keep the camera on the performer (default: only backdrops)
    */
   constructor(el, opts = {}) {
     this.el = el;
     this.player = new Player();
     this.retargeter = null;
     this.onFrame = null;
-    this.follow = true;
+    this.onSelect = null;
+    // A backdrop has no one to drive it, so it keeps the walking figure in
+    // shot by itself. On the preview page the camera stays where it is put:
+    // chasing the performer is what stops you orbiting the scene.
+    this.follow = opts.follow !== undefined ? !!opts.follow : opts.controls === false;
     this.shift = { x: 0, y: 0 };
     this._bonesWanted = false;
     this._running = false;
-    this.partner = null;
+    this.actors = [];
+    this.selected = null;
     this.spread = 0;          // extra metres between a pair, on top of where they stood
 
     const r = new THREE.WebGLRenderer({ antialias: true, alpha: !!opts.transparent, powerPreference: 'high-performance' });
@@ -92,9 +115,17 @@ export class Stage {
     controls.target.set(0, this.focusHeight, 0);
     controls.enableDamping = true;
     controls.dampingFactor = 0.12;
-    controls.enablePan = false;
-    controls.minDistance = 1.4;
-    controls.maxDistance = 14;
+    // Pan the pivot about the floor, the way a scene camera works in Unreal or
+    // iClone: right-drag or two fingers slides the point everything orbits.
+    controls.enablePan = opts.controls !== false;
+    controls.screenSpacePanning = false;        // slide along the floor, not the screen
+    controls.mouseButtons = {
+      LEFT: THREE.MOUSE.ROTATE,
+      MIDDLE: THREE.MOUSE.PAN,                  // the wheel already zooms, so middle pans
+      RIGHT: THREE.MOUSE.PAN,
+    };
+    controls.minDistance = 0.6;
+    controls.maxDistance = 30;
     controls.maxPolarAngle = Math.PI * 0.53;
     controls.enabled = opts.controls !== false;
     if (!controls.enabled) r.domElement.style.pointerEvents = 'none';
@@ -108,7 +139,8 @@ export class Stage {
     key.shadow.bias = -0.0004;
     key.shadow.normalBias = 0.02;
     const sc = key.shadow.camera;
-    sc.left = -2.4; sc.right = 2.4; sc.top = 2.8; sc.bottom = -1.2; sc.near = 0.5; sc.far = 14;
+    // wide enough for two performers slid apart, not just one
+    sc.left = -4; sc.right = 4; sc.top = 3.2; sc.bottom = -1.4; sc.near = 0.5; sc.far = 16;
     scene.add(key, key.target);
     this.key = key;
     this.keyOffset = new THREE.Vector3(2.2, 5.2, 3.4);
@@ -132,6 +164,11 @@ export class Stage {
     this.lines.visible = false;
     scene.add(this.lines);
 
+    this.marker = marker();
+    scene.add(this.marker);
+
+    if (controls.enabled) this._armPicking();
+
     this._resize = () => {
       const w = Math.max(el.clientWidth, 1), h = Math.max(el.clientHeight, 1);
       r.setSize(w, h, false);
@@ -146,19 +183,318 @@ export class Stage {
     this.setRunning(true);
   }
 
-  /** Start or stop drawing frames (stop it while the stage is off screen). */
-  setRunning(on) {
-    if (on === this._running) return;
-    this._running = on;
-    this._last = performance.now();
-    this.renderer.setAnimationLoop(on ? (now) => {
-      const dt = Math.min(Math.max((now - this._last) / 1000, 0), 0.1);
-      this._last = now;
-      this.update(dt);
-      this.render();
-    } : null);
+  // -------------------------------------------------------------------------
+  // picking and the move/turn widget
+  // -------------------------------------------------------------------------
+  /** The widget that moves and turns a performer, plus click-to-select. */
+  _armPicking() {
+    const gizmo = new TransformControls(this.camera, this.renderer.domElement);
+    gizmo.size = 0.8;
+    gizmo.space = 'local';
+    gizmo.setTranslationSnap(null);
+    gizmo.addEventListener('dragging-changed', (e) => {
+      this.controls.enabled = !e.value;                 // one drag at a time
+      if (!e.value) this._readPlacement();
+    });
+    gizmo.addEventListener('objectChange', () => {
+      if (this.selected) this.selected.stand.position.y = 0;   // keep them on the floor
+      this._readPlacement();
+    });
+    this.scene.add(gizmo);
+    this.gizmo = gizmo;
+    this.gizmoMode = 'translate';
+    this.setGizmoMode('translate');
+
+    const ray = new THREE.Raycaster();
+    const dom = this.renderer.domElement;
+    let downAt = null;
+
+    const toNdc = (e) => {
+      const b = dom.getBoundingClientRect();
+      _ndc.set(((e.clientX - b.left) / b.width) * 2 - 1, -((e.clientY - b.top) / b.height) * 2 + 1);
+      return _ndc;
+    };
+    const hitActor = (e) => {
+      ray.setFromCamera(toNdc(e), this.camera);
+      const boxes = this.actors.map((a) => a.hitbox);
+      const hit = ray.intersectObjects(boxes, false)[0];
+      return hit ? this.actors.find((a) => a.hitbox === hit.object) : null;
+    };
+
+    dom.addEventListener('pointerdown', (e) => {
+      downAt = { x: e.clientX, y: e.clientY };
+    });
+    dom.addEventListener('pointerup', (e) => {
+      if (!downAt) return;
+      const moved = Math.hypot(e.clientX - downAt.x, e.clientY - downAt.y);
+      downAt = null;
+      // a look-around, or a poke at the widget's own handles, is not a pick
+      if (moved > 4 || this.gizmo.dragging || this.gizmo.axis) return;
+      this.select(hitActor(e));
+    });
+    // Put the pivot where you double-click, so the orbit is about the scene
+    // rather than about whoever happens to be loaded.
+    dom.addEventListener('dblclick', (e) => {
+      ray.setFromCamera(toNdc(e), this.camera);
+      const a = hitActor(e);
+      if (a) {
+        a.hitbox.getWorldPosition(_p);
+        this.focus(_p);
+        return;
+      }
+      const hit = ray.intersectObject(this.ground, false)[0];
+      if (hit) this.focus(hit.point);
+    });
   }
 
+  /** 'translate' to slide a performer about the floor, 'rotate' to turn them. */
+  setGizmoMode(mode) {
+    if (!this.gizmo) return;
+    this.gizmoMode = mode;
+    this.gizmo.setMode(mode === 'rotate' ? 'rotate' : 'translate');
+    // the floor is the only place to stand, and upright is the only way to
+    // stand on it: one axis of turn, two of travel
+    this.gizmo.showX = mode !== 'rotate';
+    this.gizmo.showZ = mode !== 'rotate';
+    this.gizmo.showY = mode === 'rotate';
+  }
+
+  /** Select a performer so the widget can move them, or null for none. */
+  select(actor) {
+    this.selected = actor && this.actors.includes(actor) ? actor : null;
+    if (this.gizmo) {
+      if (this.selected) this.gizmo.attach(this.selected.stand);
+      else this.gizmo.detach();
+    }
+    this.marker.visible = !!this.selected;
+    if (this.onSelect) this.onSelect(this.selected);
+  }
+
+  /** Remember where the widget left a performer, as their own offset from the recording. */
+  _readPlacement() {
+    const a = this.selected;
+    if (!a) return;
+    const want = this._wanted(a);
+    a.moved.x = a.stand.position.x - want.x;
+    a.moved.z = a.stand.position.z - want.z;
+    a.moved.yaw = a.stand.rotation.y - want.yaw;
+  }
+
+  /** Has anyone been moved by hand? */
+  get moved() {
+    return this.actors.some((a) => Math.abs(a.moved.x) > 1e-4 || Math.abs(a.moved.z) > 1e-4 || Math.abs(a.moved.yaw) > 1e-4);
+  }
+
+  /** Put everyone back where the recording had them. */
+  resetPlacement() {
+    for (const a of this.actors) a.moved = { x: 0, z: 0, yaw: 0 };
+    this.placeAll();
+  }
+
+  // -------------------------------------------------------------------------
+  // who is on the stage
+  // -------------------------------------------------------------------------
+  /** An invisible body to click on: skinned meshes are no use to a raycaster. */
+  _hitbox() {
+    const m = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.33, 0.33, 1.7, 10, 1, true),
+      new THREE.MeshBasicMaterial({ visible: false, side: THREE.DoubleSide }),
+    );
+    m.position.y = 0.85;
+    m.castShadow = false;
+    m.receiveShadow = false;
+    return m;
+  }
+
+  _adopt(retargeter, player) {
+    retargeter.character.traverse((o) => {
+      if (o.isMesh) {
+        o.castShadow = true;
+        o.frustumCulled = false;         // a skinned mesh walks away from where its bounds were measured
+      }
+      if (o.isLight || o.isCamera) o.visible = false;
+    });
+    // The character's own group carries the turn that stands it upright, so
+    // where it stands on the floor goes on a wrapper around it.
+    const stand = new THREE.Group();
+    stand.name = 'preview-actor';
+    stand.add(retargeter.group);
+    const hitbox = this._hitbox();
+    stand.add(hitbox);
+    this.scene.add(stand);
+    return { rt: retargeter, player, stand, hitbox, base: { x: 0, z: 0, yaw: 0 }, moved: { x: 0, z: 0, yaw: 0 } };
+  }
+
+  _drop(actor) {
+    this.scene.remove(actor.stand);
+    actor.hitbox.geometry.dispose();
+    actor.hitbox.material.dispose();
+  }
+
+  /** Stand a character (a Retargeter) on the stage, replacing the one there. */
+  setCharacter(retargeter) {
+    const was = this.actors[0];
+    if (was) {
+      this._drop(was);
+      if (this.selected === was) this.select(null);
+    }
+    this.retargeter = retargeter;
+    let meshes = 0;
+    retargeter.character.traverse((o) => { if (o.isMesh) meshes += 1; });
+    this.hasMeshes = meshes > 0;
+    if (this.player.motion) retargeter.setReference(this.player.motion.rest);
+    const actor = this._adopt(retargeter, this.player);
+    if (was) actor.moved = was.moved;
+    this.actors[0] = actor;
+    this.lines.setMap(retargeter.map);
+    this._applyBones();
+    this.layout();
+    this.update(0);
+    this.snapCamera();
+  }
+
+  /**
+   * Stand the other half of a two-person recording beside this one.
+   *
+   * @param {Retargeter|null} retargeter  null takes the partner away
+   * @param {object} [motion]  what the partner performs
+   */
+  setPartner(retargeter, motion) {
+    const was = this.actors[1];
+    if (was) {
+      this._drop(was);
+      if (this.selected === was) this.select(null);
+      this.actors.length = 1;
+    }
+    if (!retargeter || !motion) {
+      this.layout();
+      this.update(0);
+      return;
+    }
+
+    retargeter.setReference(motion.rest);
+    retargeter.inPlace = this.retargeter ? this.retargeter.inPlace : false;
+
+    const player = new Player();
+    player.setMotion(motion, this.player.time || 0);
+    player.playing = this.player.playing;
+    player.speed = this.player.speed;          // `rate` is not a thing a Player has
+    player.loop = this.player.loop;
+
+    this.actors[1] = this._adopt(retargeter, player);
+    this.layout();
+    this.update(0);
+  }
+
+  /** The other performer, when there is one. */
+  get partner() { return this.actors[1] || null; }
+
+  // -------------------------------------------------------------------------
+  // where they stood
+  // -------------------------------------------------------------------------
+  /**
+   * Work out where everyone belongs, from what the files remember.
+   *
+   * Each take was normalised on export to start at its own origin facing +Z,
+   * which is right for watching one performer and would stand a pair inside
+   * each other. Each file also carries where its performer really stood and
+   * which way they faced, on a ground frame built from the up axis alone, so
+   * both halves of a recording describe the same ground.
+   *
+   * The pair is then put down as one piece: the line between the two runs
+   * left to right across the view, and the midpoint sits at the stage origin.
+   * Two people walking side by side therefore both face the camera, and two
+   * facing each other are seen from the side -- so neither hides the other,
+   * and it comes out the same whichever half was loaded first. Rotating and
+   * sliding the pair as a whole leaves the one thing that matters, how they
+   * stand relative to each other, exactly as it was recorded.
+   */
+  layout() {
+    const leg = this.retargeter ? this.retargeter.leg : 1;
+    const st = this.actors.map((a) => a.player.motion && a.player.motion.stance);
+    if (this.actors.length < 2 || !st[0] || !st[1]) {
+      // one performer, or a file too old to say: at the origin facing front,
+      // and anyone else a stride to the side rather than inside them
+      this.actors.forEach((a, i) => { a.base = { x: i ? 1.2 : 0, z: 0, yaw: 0 }; });
+    } else {
+      const dx = st[1].x - st[0].x, dz = st[1].z - st[0].z;
+      const sep = Math.hypot(dx, dz);
+      // the turn that lays the line between them across the view
+      const face = sep > 1e-6 ? Math.atan2(dz, -dx) : st[0].yaw;
+      const ox = 0.5 * (st[0].x + st[1].x), oz = 0.5 * (st[0].z + st[1].z);
+      const s = Math.sin(face), c = Math.cos(face);
+      this.actors.forEach((a, i) => {
+        const vx = st[i].x - ox, vz = st[i].z - oz;
+        a.base = {
+          x: (s * vz - c * vx) * leg,
+          z: (s * vx + c * vz) * leg,
+          yaw: face - st[i].yaw,
+        };
+      });
+    }
+    this.placeAll();
+  }
+
+  /** Where a performer belongs: where they stood, plus any space asked for. */
+  _wanted(actor) {
+    const i = this.actors.indexOf(actor);
+    const b = actor.base;
+    if (this.actors.length < 2) return { x: b.x, z: b.z, yaw: b.yaw };
+    // the layout puts the pair along x, so the extra space goes along x too,
+    // half to each of them, which keeps the pair centred as it opens up
+    const half = 0.5 * this.spread * (i === 0 ? -1 : 1);
+    return { x: b.x + half, z: b.z, yaw: b.yaw };
+  }
+
+  placeAll() {
+    for (const a of this.actors) {
+      const w = this._wanted(a);
+      a.stand.position.set(w.x + a.moved.x, 0, w.z + a.moved.z);
+      a.stand.rotation.y = w.yaw + a.moved.yaw;
+      a.stand.updateMatrixWorld(true);
+    }
+  }
+
+  /**
+   * Slide a pair further apart than they really were, without losing it.
+   *
+   * Pulling two performers apart makes each easier to watch, and it is a lie
+   * about the recording, so the true placement is kept and this is only ever
+   * added to it. Zero puts them back.
+   *
+   * @param {number} metres  how much further apart than they really were
+   */
+  setSpread(metres) {
+    this.spread = Math.max(0, metres || 0);
+    this.placeAll();
+  }
+
+  /** How far apart they stand now, and how far apart they really were. */
+  spacing() {
+    if (this.actors.length < 2) return null;
+    const [a, b] = this.actors;
+    const truth = Math.hypot(b.base.x - a.base.x, b.base.z - a.base.z);
+    const now = Math.hypot(b.stand.position.x - a.stand.position.x, b.stand.position.z - a.stand.position.z);
+    return { truth, now, added: this.spread, moved: this.moved };
+  }
+
+  set showBones(on) { this._bonesWanted = !!on; this._applyBones(); }
+
+  get showBones() { return this._bonesWanted; }
+
+  _applyBones() { this.lines.visible = this._bonesWanted || this.hasMeshes === false; }
+
+  setMotion(motion) {
+    if (this.retargeter) this.retargeter.setReference(motion.rest);
+    this.player.setMotion(motion, 0);
+    this.setPartner(null);          // a different animation is a different pairing
+    if (this.actors[0]) this.actors[0].moved = { x: 0, z: 0, yaw: 0 };
+    this.layout();
+  }
+
+  // -------------------------------------------------------------------------
+  // camera
+  // -------------------------------------------------------------------------
   /**
    * Slide the picture sideways or up without turning the camera: x = 0.25
    * puts the character a quarter of the width left of centre.
@@ -179,174 +515,73 @@ export class Stage {
     this._resize();
   }
 
-  /** Stand a character (a Retargeter) on the stage, replacing the one there. */
-  setCharacter(retargeter) {
-    if (this.retargeter) this.scene.remove(this.retargeter.group);
-    this.retargeter = retargeter;
-    let meshes = 0;
-    retargeter.character.traverse((o) => {
-      if (o.isMesh) {
-        meshes += 1;
-        o.castShadow = true;
-        o.frustumCulled = false;         // a skinned mesh walks away from where its bounds were measured
-      }
-      if (o.isLight || o.isCamera) o.visible = false;
-    });
-    this.hasMeshes = meshes > 0;
-    if (this.player.motion) retargeter.setReference(this.player.motion.rest);
-    this.scene.add(retargeter.group);
-    this.lines.setMap(retargeter.map);
-    this._applyBones();
-    this.update(0);
-    this.snapCamera();
-  }
-
-  /**
-   * Stand the other half of a two-person recording beside this one.
-   *
-   * Both takes were normalised on export to start at the origin facing front,
-   * which is right for watching one and would stand them inside each other
-   * here. Each file carries where its performer actually stood, so the second
-   * is put back at the offset and turn that separates them. The character's
-   * own group already carries the turn that stands it upright, so the
-   * placement goes on a wrapper around it rather than on the group itself.
-   *
-   * @param {Retargeter|null} retargeter  null takes the partner away
-   * @param {object} [motion]  what the partner performs
-   */
-  setPartner(retargeter, motion) {
-    if (this.partner) {
-      this.scene.remove(this.partner.stand);
-      this.partner = null;
-    }
-    if (!retargeter || !motion) return;
-
-    retargeter.character.traverse((o) => {
-      if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; }
-      if (o.isLight || o.isCamera) o.visible = false;
-    });
-    retargeter.setReference(motion.rest);
-    retargeter.inPlace = this.retargeter ? this.retargeter.inPlace : false;
-
-    const stand = new THREE.Group();
-    stand.name = 'preview-partner';
-    stand.add(retargeter.group);
-    this.scene.add(stand);
-
-    const player = new Player();
-    player.setMotion(motion, this.player.time || 0);
-    player.playing = this.player.playing;
-    player.rate = this.player.rate;
-    player.loop = this.player.loop;
-
-    this.partner = { rt: retargeter, player, stand, truth: new THREE.Vector3() };
-    this.placePartner();
-    this.update(0);
-  }
-
-  /** Work out where the partner really stood, from what both files remember. */
-  placePartner() {
-    const p = this.partner;
-    if (!p) return;
-    const mine = this.player.motion && this.player.motion.stance;
-    const theirs = p.player.motion && p.player.motion.stance;
-    if (!mine || !theirs || !this.retargeter) {
-      // nothing to go on: stand them a stride to the side rather than inside
-      p.truth.set(1.2, 0, 0);
-      p.stand.rotation.y = 0;
-    } else {
-      const leg = this.retargeter.leg;
-      const s = Math.sin(mine.yaw), c = Math.cos(mine.yaw);
-      const dx = theirs.x - mine.x, dz = theirs.z - mine.z;
-      // into the frame of the one we are watching: it faces +z, its right is +x
-      p.truth.set((s * dz - c * dx) * leg, 0, (s * dx + c * dz) * leg);
-      // minus, not plus: the stance yaw is measured anticlockwise on the stage
-      // ground and three.js turns the other way about y. With both performers
-      // facing nearly the same way the sign makes no visible difference, which
-      // is how it survived being checked against a take where they did.
-      p.stand.rotation.y = mine.yaw - theirs.yaw;
-    }
-    this.setSpread(this.spread);
-  }
-
-  /**
-   * Slide the partner further off, along the line between the two, without
-   * losing where they really stood.
-   *
-   * Pulling two performers apart makes each easier to watch, and it is a lie
-   * about the recording, so the true placement is kept and this is only ever
-   * added to it. Zero puts them back.
-   *
-   * @param {number} metres  how much further apart than they really were
-   */
-  setSpread(metres) {
-    this.spread = Math.max(0, metres || 0);
-    const p = this.partner;
-    if (!p) return;
-    const away = _d.copy(p.truth).setY(0);
-    // two performers who began on the same spot give no line to slide along
-    if (away.lengthSq() < 1e-6) away.set(1, 0, 0); else away.normalize();
-    p.stand.position.copy(p.truth).addScaledVector(away, this.spread);
-    p.stand.updateMatrixWorld(true);
-  }
-
-  /** How far apart they stand now, and how far apart they really were. */
-  spacing() {
-    const p = this.partner;
-    if (!p) return null;
-    const truth = Math.hypot(p.truth.x, p.truth.z);
-    return { truth, now: truth + this.spread, added: this.spread };
-  }
-
-  set showBones(on) { this._bonesWanted = !!on; this._applyBones(); }
-
-  get showBones() { return this._bonesWanted; }
-
-  _applyBones() { this.lines.visible = this._bonesWanted || this.hasMeshes === false; }
-
-  setMotion(motion) {
-    if (this.retargeter) this.retargeter.setReference(motion.rest);
-    this.player.setMotion(motion, 0);
-    this.setPartner(null);          // a different animation is a different pairing
-  }
-
-  /** Put the camera's aim straight on the character (after loading one, or a big jump). */
-  snapCamera() {
-    if (!this.retargeter) return;
-    this.retargeter.group.updateMatrixWorld(true);
-    this.retargeter.map.hips.getWorldPosition(_v);
-    _d.set(_v.x, this.focusHeight, _v.z).sub(this.controls.target);
+  /** Move the point the camera orbits, taking the camera with it. */
+  focus(point) {
+    _d.set(point.x, this.focusHeight, point.z).sub(this.controls.target);
     this.camera.position.add(_d);
     this.controls.target.add(_d);
   }
 
+  /** Put the camera's aim on a performer (or on the pair's middle). */
+  snapCamera() {
+    const who = this.selected || this.actors[0];
+    if (!who) return;
+    if (this.actors.length > 1 && !this.selected) {
+      _p.set(0, 0, 0);
+      for (const a of this.actors) {
+        a.rt.group.updateMatrixWorld(true);
+        a.rt.map.hips.getWorldPosition(_v);
+        _p.add(_v);
+      }
+      _p.multiplyScalar(1 / this.actors.length);
+    } else {
+      who.rt.group.updateMatrixWorld(true);
+      who.rt.map.hips.getWorldPosition(_p);
+    }
+    this.focus(_p);
+  }
+
   /** Advance the motion and the camera by dt seconds. */
   update(dt) {
-    const rt = this.retargeter;
-    if (rt && this.player.motion) {
-      const pose = this.player.update(dt);
-      const cut = this.player.takeCut();
-      rt.apply(pose);
-      rt.group.updateMatrixWorld(true);
-      if (cut && !rt.inPlace) {
-        _d.set(cut.x, 0, cut.z).multiplyScalar(rt.leg);
-        this.camera.position.add(_d);
-        this.controls.target.add(_d);
-      }
-      if (this.follow) {
-        rt.map.hips.getWorldPosition(_v);
-        _d.set(_v.x, this.focusHeight, _v.z).sub(this.controls.target).multiplyScalar(1 - Math.exp(-dt * 6));
+    const lead = this.actors[0];
+    if (lead && lead.player.motion) {
+      const pose = lead.player.update(dt);
+      const cut = lead.player.takeCut();
+      lead.rt.apply(pose);
+      lead.stand.updateMatrixWorld(true);
+      // When the take loops, the performer jumps back to the start. A camera
+      // that is following has to jump with them; one left where it was put
+      // must not be dragged along.
+      if (cut && this.follow && !lead.rt.inPlace) {
+        _d.set(cut.x, 0, cut.z).multiplyScalar(lead.rt.leg);
         this.camera.position.add(_d);
         this.controls.target.add(_d);
       }
     }
-    // the partner runs off the same dt, so the two stay in step however the
-    // transport is being played with
-    if (this.partner && this.partner.player.motion) {
-      const theirs = this.partner.player.update(dt);
-      this.partner.player.takeCut();
-      this.partner.rt.apply(theirs);
-      this.partner.stand.updateMatrixWorld(true);
+    // The other half of a recording is a separate file with a clock of its
+    // own, and it is run off the first performer's rather than its own. A pair
+    // a few frames out of step is a pair walking through each other, and
+    // keeping two clocks means every pause, scrub and change of speed has to
+    // remember to reach both. Driving one from the other cannot drift.
+    for (let i = 1; i < this.actors.length; i++) {
+      const a = this.actors[i];
+      if (!a.player.motion || !lead || !lead.player.motion) continue;
+      a.player.playing = lead.player.playing;
+      a.player.speed = lead.player.speed;
+      a.player.loop = lead.player.loop;
+      a.player.time = Math.min(lead.player.time, a.player.duration);
+      a.rt.apply(a.player.sample());
+      a.stand.updateMatrixWorld(true);
+    }
+    if (this.follow && lead && lead.player.motion) {
+      lead.rt.map.hips.getWorldPosition(_v);
+      _d.set(_v.x, this.focusHeight, _v.z).sub(this.controls.target).multiplyScalar(1 - Math.exp(-dt * 6));
+      this.camera.position.add(_d);
+      this.controls.target.add(_d);
+    }
+    if (this.selected) {
+      this.selected.hitbox.getWorldPosition(_v);
+      this.marker.position.set(_v.x, 0.004, _v.z);
     }
     const t = this.controls.target;
     this.grid.position.x = Math.round(t.x / CELL) * CELL;
@@ -360,7 +595,7 @@ export class Stage {
     this.scene.fog.near = dist + 3;
     this.scene.fog.far = dist + 16;
     if (this.controls.enabled) this.controls.update();
-    else this.camera.lookAt(t);
+    else if (!this.gizmo || !this.gizmo.dragging) this.camera.lookAt(t);
     if (this.lines.visible) this.lines.refresh();
     if (this.onFrame) this.onFrame(this);
   }
@@ -370,8 +605,22 @@ export class Stage {
   dispose() {
     this.setRunning(false);
     this._observer.disconnect();
+    if (this.gizmo) this.gizmo.dispose();
     this.controls.dispose();
     this.renderer.dispose();
     this.renderer.domElement.remove();
+  }
+
+  /** Start or stop drawing frames (stop it while the stage is off screen). */
+  setRunning(on) {
+    if (on === this._running) return;
+    this._running = on;
+    this._last = performance.now();
+    this.renderer.setAnimationLoop(on ? (now) => {
+      const dt = Math.min(Math.max((now - this._last) / 1000, 0), 0.1);
+      this._last = now;
+      this.update(dt);
+      this.render();
+    } : null);
   }
 }

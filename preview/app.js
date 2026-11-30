@@ -82,11 +82,12 @@ function paintGap() {
   const wrap = $('gapwrap'), label = $('gapval');
   const s = stage.spacing();
   wrap.hidden = !s;
+  $('resetplace').hidden = !stage.moved;
   if (!s) return;
-  const moved = s.added > 0.001;
-  label.classList.toggle('moved', moved);
-  label.textContent = moved ? `+${s.added.toFixed(2)} m` : 'True spacing';
-  label.title = moved
+  const slid = s.added > 0.001;
+  label.classList.toggle('moved', slid || s.moved);
+  label.textContent = s.moved ? `${s.now.toFixed(2)} m apart` : slid ? `+${s.added.toFixed(2)} m` : 'True spacing';
+  label.title = slid || s.moved
     ? `They really stood ${s.truth.toFixed(2)} m apart. Click to put them back.`
     : `They stood ${s.truth.toFixed(2)} m apart`;
 }
@@ -187,6 +188,8 @@ stage.onFrame = () => {
   $('handle').style.left = `${f * 100}%`;
   $('clock').textContent = `${formatClock(player.time)} / ${formatClock(d)}`;
   if ($('play').classList.contains('on') !== player.playing) paintTransport();
+  // while a performer is being dragged, and once when that changes anything
+  if ((stage.gizmo && stage.gizmo.dragging) || $('resetplace').hidden === stage.moved) paintGap();
 };
 
 function togglePlay() {
@@ -229,13 +232,36 @@ for (const b of document.querySelectorAll('[data-speed]')) {
   });
 }
 const toggle = (id, fn) => $(id).addEventListener('click', () => fn($(id).classList.toggle('on')));
-toggle('inplace', (on) => { inPlace = on; if (stage.retargeter) stage.retargeter.inPlace = on; });
+toggle('inplace', (on) => { inPlace = on; for (const a of stage.actors) a.rt.inPlace = on; });
 toggle('bones', (on) => { stage.showBones = on; });
 toggle('loop', (on) => { player.loop = on; });
+// The camera stays where it is put, so the scene can be orbited rather than
+// the performer. Turn this on to have it keep up with someone walking away.
+toggle('follow', (on) => { stage.follow = on; if (on) stage.snapCamera(); });
+
+// ---------------------------------------------------------------------------
+// moving the performers about
+// ---------------------------------------------------------------------------
+for (const [id, mode] of [['movemode', 'translate'], ['turnmode', 'rotate']]) {
+  $(id).addEventListener('click', () => {
+    stage.setGizmoMode(mode);
+    $('movemode').classList.toggle('on', mode === 'translate');
+    $('turnmode').classList.toggle('on', mode === 'rotate');
+  });
+}
+$('resetplace').addEventListener('click', () => {
+  $('gap').value = '0';
+  stage.setSpread(0);
+  stage.resetPlacement();
+  paintGap();
+});
+stage.onSelect = () => paintGap();
 
 window.addEventListener('keydown', (e) => {
   if (/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
   if (e.code === 'Space') { e.preventDefault(); togglePlay(); }
+  if (e.code === 'Escape') stage.select(null);
+  if (e.code === 'KeyF') { e.preventDefault(); stage.snapCamera(); }   // frame what is selected
   if (e.code === 'ArrowLeft' || e.code === 'ArrowRight') {
     e.preventDefault();
     const step = (e.shiftKey ? 1 : 0.05) * (e.code === 'ArrowLeft' ? -1 : 1);
