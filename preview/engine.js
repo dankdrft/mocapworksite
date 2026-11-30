@@ -83,10 +83,18 @@ for (const side of ['left', 'right']) {
 }
 /** The last segment of a finger: it points at whatever bone the rig puts at the tip. */
 const TIPPED = new Set(FINGER_JOINTS.filter((j) => j.endsWith('3')));
-// A hand and its fingers are straightened along with their forearm, so an
-// A-pose character's hands do not stay angled down once its arms are level.
+// What a joint is straightened along with when it cannot be measured on its
+// own: a hand follows its forearm, so an A-pose character's hands do not stay
+// angled down once its arms are level, and a finger segment follows the one
+// before it. That last part matters for Character Creator and iClone, which
+// end every finger with a bone sitting exactly on top of its parent: with
+// nowhere for the segment to point, the fingertip would otherwise be left
+// following the forearm and keep whatever bend the rig modelled into it.
 const FOLLOW = { leftHand: 'leftLowerArm', rightHand: 'rightLowerArm' };
-for (const j of FINGER_JOINTS) FOLLOW[j] = `${j.startsWith('left') ? 'left' : 'right'}LowerArm`;
+for (const j of FINGER_JOINTS) {
+  const side = j.startsWith('left') ? 'left' : 'right';
+  FOLLOW[j] = j.endsWith('1') ? `${side}Hand` : j.slice(0, -1) + (+j.slice(-1) - 1);
+}
 
 // ---------------------------------------------------------------------------
 // motion files
@@ -689,9 +697,12 @@ export class Retargeter {
       if (d) swing[j] = align(d, a);
     }
     const neutral = {};
+    // a joint that could not be measured takes the straightening of the first
+    // one above it that could: fingertip, then knuckle, then hand, then forearm
+    const carry = (j) => { for (let k = j; k; k = FOLLOW[k]) if (swing[k]) return swing[k]; return null; };
     for (const j of JOINTS) {
       if (!m[j]) continue;
-      const s = swing[j] || swing[FOLLOW[j]];
+      const s = carry(j);
       neutral[j] = s ? s.clone().multiply(rest[j]) : rest[j];
     }
 
@@ -749,23 +760,36 @@ export class Retargeter {
       if (!L || !C || !ALIGN[j] || at.get(L) === undefined || at.get(C) === undefined) continue;
       const from = worldPos(L);
       const span = worldPos(C).sub(from);
-      const len = span.length();
-      if (len < 1e-6) continue;
-      const inL = neutral[j].clone().invert();
-      for (const t of L.children) {
-        if (!t.isBone || held.has(t) || !TWIST.test(t.name)) continue;
-        let carries = false;
-        t.traverse((o) => { if (held.has(o)) carries = true; });
-        if (carries) continue;              // a joint hangs below it: turning it would turn that
-        const share = THREE.MathUtils.clamp(worldPos(t).sub(from).dot(span) / (len * len), 0, 1);
-        if (share < 0.05) continue;         // sitting on the joint itself, with nothing to share
-        this.twists.push({
-          bone: t, rest: t.quaternion.clone(), share,
-          limb: at.get(L), child: at.get(C),
-          axis: _v2.fromArray(ALIGN[j]).applyQuaternion(inL).clone(),
-          was: inL.clone().multiply(neutral[CHILD[j]]),
-        });
-      }
+      const reach = span.lengthSq();
+      if (reach < 1e-12) continue;
+      const was = neutral[j].clone().invert().multiply(neutral[CHILD[j]]);
+      // Rigs nest these: Character Creator hangs ForearmTwist01 on the elbow
+      // itself, with nothing to share, and the one that does the work,
+      // ForearmTwist02, underneath it. So walk the whole limb rather than its
+      // first row of children, and give each bone only what its parent has not
+      // already taken. End nubs and bones sitting on the joint take nothing.
+      const walk = (parent, taken) => {
+        for (const t of parent.children) {
+          if (!t.isBone || held.has(t)) continue;
+          let carries = false;
+          t.traverse((o) => { if (held.has(o)) carries = true; });
+          if (carries) continue;            // a joint hangs below it: turning it would turn that
+          let mine = taken;
+          if (TWIST.test(t.name)) {
+            const along = THREE.MathUtils.clamp(worldPos(t).sub(from).dot(span) / reach, 0, 1);
+            if (along - taken > 0.02) {
+              this.twists.push({
+                bone: t, rest: t.quaternion.clone(), share: along - taken, was,
+                limb: at.get(L), child: at.get(C),
+                axis: span.clone().normalize().applyQuaternion(worldQuat(parent).invert()),
+              });
+              mine = along;
+            }
+          }
+          walk(t, mine);
+        }
+      };
+      walk(L, 0);
     }
   }
 

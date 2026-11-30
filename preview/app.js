@@ -181,7 +181,11 @@ async function parseCharacter(files) {
     setTimeout(resolve, 90000);
   });
   const mb = Math.round(main.size / 1048576);
-  const paint = () => new Promise((r) => requestAnimationFrame(() => setTimeout(r)));
+  // Give the browser a frame to show the message before the long work starts.
+  // A background tab draws no frames at all, so take a short wait instead of
+  // one: otherwise a visitor who looks away mid-load comes back to a page that
+  // has got no further than "Building the character".
+  const paint = () => new Promise((r) => { requestAnimationFrame(() => setTimeout(r)); setTimeout(r, 150); });
   const notes = [];
   const fit = async (object) => {
     const n = await shrinkTextures(object, { onProgress: (i, of) => say(`Fitting textures: ${i} of ${of}…`) });

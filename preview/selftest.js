@@ -10,7 +10,7 @@ const CASES = [
   { id: 'Unreal names, A-pose, centimetres, Z up', twists: 2, opts: { scheme: 'unreal', axes: 'x', pose: 'a', model: 'zup-cm' } },
   { id: 'Daz names, A-pose, twist bones inside the limbs', opts: { scheme: 'daz', axes: 'random', pose: 'a' } },
   { id: 'Blender names, limbs split in two, turned and off centre', opts: { scheme: 'blender', axes: 'y', model: 'turned' } },
-  { id: 'Character Creator names, armature scaled 0.01', opts: { scheme: 'cc', axes: 'random', armature: 'scaled' } },
+  { id: 'Character Creator names, armature scaled 0.01', twists: 4, opts: { scheme: 'cc', axes: 'random', armature: 'scaled' } },
   { id: '3ds Max Biped names', twists: 2, opts: { scheme: 'biped', axes: 'x' } },
   { id: 'VRoid names, steep A-pose', opts: { scheme: 'vroid', axes: 'world', pose: 'a', armsDown: 70 } },
   { id: 'Long legs, short arms', opts: { scheme: 'mixamo', axes: 'y', proportions: { legs: 1.25, arms: 0.8, torso: 0.85 } } },

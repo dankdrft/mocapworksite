@@ -259,9 +259,16 @@ const SCHEMES = {
     finger: 'CC_Base_{L}_{F}{i}', words: { Middle: 'Mid', Little: 'Pinky' },
     chain: { UpperLeg: ['CC_Base_Pelvis'], head: ['CC_Base_NeckTwist02'] },
     side: {
-      UpperArm: ['CC_Base_{L}_UpperarmTwist01'], LowerArm: ['CC_Base_{L}_ForearmTwist01', 'CC_Base_{L}_ElbowShareBone'],
-      UpperLeg: ['CC_Base_{L}_ThighTwist01'], Hand: ['CC_Base_{L}_Index1', 'CC_Base_{L}_Thumb1'],
+      LowerArm: ['CC_Base_{L}_ElbowShareBone'], UpperLeg: ['CC_Base_{L}_ThighTwist01'],
+      Hand: ['CC_Base_{L}_Index1', 'CC_Base_{L}_Thumb1'],
       Foot: ['CC_Base_{L}_ToeBaseShareBone'], Toes: ['CC_Base_{L}_BigToe1'],
+    },
+    // Character Creator nests these: the first sits on the joint with nothing
+    // to share, the one that does the work hangs underneath it
+    twistChain: {
+      UpperArm: ['CC_Base_{L}_UpperarmTwist01', 'CC_Base_{L}_UpperarmTwist02'],
+      LowerArm: ['CC_Base_{L}_ForearmTwist01', 'CC_Base_{L}_ForearmTwist02'],
+      LowerLeg: ['CC_Base_{L}_CalfTwist01', 'CC_Base_{L}_CalfTwist02'],
     },
   },
   biped: {
@@ -448,14 +455,32 @@ export function makeFigure(opts = {}) {
       const name = (scheme.prefix || '') + fill(template, side);
       // a twist bone belongs part of the way down the limb, which is the whole
       // point of it: anywhere else there is no share of the roll to take
-      const next = /twist|roll|share/i.test(name) && BODY.find((c) => JOINT_PARENT[c] === j);
-      const where = next
-        ? wp(made[j]).lerp(wp(made[next]), 0.3 + 0.4 * rnd())
-        : wp(made[j]).add(new THREE.Vector3(rnd() - 0.5, rnd() - 0.5, rnd() - 0.5).multiplyScalar(0.08));
+      const next = /twist|roll/i.test(name) && BODY.find((c) => JOINT_PARENT[c] === j);
+      const where = next ? wp(made[j]).lerp(wp(made[next]), 0.3 + 0.4 * rnd())
+        // a bone that shares a joint's bend sits on the joint, with no roll to take
+        : /share/i.test(name) ? wp(made[j])
+          : wp(made[j]).add(new THREE.Vector3(rnd() - 0.5, rnd() - 0.5, rnd() - 0.5).multiplyScalar(0.08));
       const leaf = bone(name, where, wq(made[j]));
       flat.updateMatrixWorld(true);
       made[j].attach(leaf);
     }
+  }
+  for (const j of BODY) {
+    const [side, part] = sideOf(j);
+    const chain = (scheme.twistChain && scheme.twistChain[side ? part : j]) || [];
+    const next = chain.length && BODY.find((c) => JOINT_PARENT[c] === j);
+    if (!next) continue;
+    let parent = made[j];
+    chain.forEach((template, i) => {
+      const name = (scheme.prefix || '') + fill(template, side);
+      const b = bone(name, wp(made[j]).lerp(wp(made[next]), i / chain.length), wq(made[j]));
+      flat.updateMatrixWorld(true);
+      parent.attach(b);
+      const nub = bone(name, wp(b), wq(b));       // every CC bone ends in a copy of itself
+      flat.updateMatrixWorld(true);
+      b.attach(nub);
+      parent = b;
+    });
   }
   let previous = rootBone;
   for (const name of scheme.rootSide || []) {
