@@ -15,7 +15,7 @@ async function start() {
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const base = new URL('./motions/', import.meta.url);
   const [catalogue, mannequin] = await Promise.all([
-    fetch(new URL('index.json', base)).then((r) => r.json()),
+    fetch(new URL('index.json', base), { cache: 'no-cache' }).then((r) => r.json()),
     loadMannequin(),
   ]);
   if (!catalogue.length) return;

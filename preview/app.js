@@ -46,7 +46,10 @@ function formatClock(t) {
 }
 
 async function loadCatalogue() {
-  const res = await fetch(new URL('./motions/index.json', import.meta.url));
+  // The list itself is asked for afresh every time. It is small, the server
+  // answers "not changed" when it has not, and without this a visitor keeps
+  // whatever list they were served for ten minutes after it is rebuilt.
+  const res = await fetch(new URL('./motions/index.json', import.meta.url), { cache: 'no-cache' });
   catalogue = await res.json();
   const list = $('motions');
   list.textContent = '';
