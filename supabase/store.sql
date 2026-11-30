@@ -28,7 +28,7 @@ create table if not exists public.animations (
   duration_s  numeric(7,2) not null,
   pair        text,                              -- both halves of a recording share this
   part        text check (part in ('A', 'B')),
-  fbx_path    text not null,                     -- in the private 'library' bucket
+  fbx_path    text not null,                     -- object inside the 'library' bucket, no bucket in it
   fbx_bytes   bigint,
   price_cents int,                               -- null = only sold inside a pack
   published   boolean not null default false,
@@ -214,9 +214,9 @@ revoke all on function public.grant_order(uuid) from anon, authenticated;
 -- It is security definer so the function needs no rights of its own, and it
 -- is never granted to anon: a token alone, sent from a browser, gets nothing.
 create or replace function public.files_for_token(p_token text)
-returns table (animation_id text, title text, fbx_path text)
+returns table (order_id uuid, animation_id text, title text, fbx_path text)
 language sql stable security definer set search_path = public as $$
-  select a.id, a.title, a.fbx_path
+  select o.id, a.id, a.title, a.fbx_path
     from public.orders o
     join public.entitlements e on e.order_id = o.id
     join public.animations a on a.id = e.animation_id
