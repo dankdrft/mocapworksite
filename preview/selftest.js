@@ -97,7 +97,28 @@ export function selfTest(motions) {
     const wrong = BODY.filter((j) => rt.map[j] !== expected[j])
       .map((j) => `${j}: got ${rt.map[j] ? rt.map[j].name : 'nothing'}, wanted ${expected[j].name}`);
     const ref = new Retargeter(makeFigure({ proportions: c.opts.proportions }));
-    let maxPos = 0, maxAngle = 0, lowest = Infinity;
+    // A limb can point the right way and still be wrung around its own
+    // length, which a direction check cannot see but which twists the skin.
+    // So hang a 25 cm arm off each limb, square to the bone, and watch where
+    // it ends up: on two rigs of the same figure it must land in the same place.
+    const probe = (r) => {
+      const out = {};
+      r.reset();
+      r.group.updateMatrixWorld(true);
+      for (const j of Object.keys(ALIGN)) {
+        if (!r.map[j] || !r.map[CHILD[j]]) continue;
+        const dir = wp(r.map[CHILD[j]]).sub(wp(r.map[j])).normalize();
+        const ref2 = Math.abs(dir.z) < 0.95 ? new THREE.Vector3(0, 0, 1) : new THREE.Vector3(0, 1, 0);
+        const arm = ref2.addScaledVector(dir, -ref2.dot(dir)).normalize().multiplyScalar(0.25);
+        out[j] = { rest: r.map[j].getWorldQuaternion(new THREE.Quaternion()).invert(), arm };
+      }
+      return out;
+    };
+    const pa = probe(rt);
+    const pb = probe(ref);
+    const tip = (r, p, j) => wp(r.map[j]).add(
+      p[j].arm.clone().applyQuaternion(r.map[j].getWorldQuaternion(new THREE.Quaternion()).multiply(p[j].rest)));
+    let maxPos = 0, maxAngle = 0, maxRoll = 0, lowest = Infinity;
     for (const m of motions) {
       for (let i = 0; i < 16; i++) {
         sampleMotion(m, (m.duration * (i + 0.5)) / 16, pose);
@@ -110,6 +131,9 @@ export function selfTest(motions) {
           maxPos = Math.max(maxPos, p.distanceTo(wp(ref.map[j])));
           if (/Foot|Toes/.test(j)) lowest = Math.min(lowest, p.y);
         }
+        for (const j of Object.keys(pa)) {
+          if (pb[j]) maxRoll = Math.max(maxRoll, tip(rt, pa, j).distanceTo(tip(ref, pb, j)));
+        }
         for (const j of Object.keys(ALIGN)) {
           if (!rt.map[j] || !rt.map[CHILD[j]]) continue;
           const dir = wp(rt.map[CHILD[j]]).sub(wp(rt.map[j])).normalize();
@@ -121,11 +145,13 @@ export function selfTest(motions) {
     const posLimit = c.opts.pose === 'a' ? 0.02 : 0.002;
     results.push({
       id: c.id,
-      ok: wrong.length === 0 && maxAngle < 0.2 && maxPos < posLimit,
+      // 8 mm at the end of a 25 cm arm is under 2 degrees of roll
+      ok: wrong.length === 0 && maxAngle < 0.2 && maxPos < posLimit && maxRoll < 0.008,
       matched: `${BODY.length - wrong.length}/${BODY.length}`,
       wrong,
       limbAngleErrorDeg: +maxAngle.toFixed(4),
       jointOffsetMm: +(maxPos * 1000).toFixed(2),
+      rollOffsetMm: +(maxRoll * 1000).toFixed(2),
       lowestFootJointMm: +(lowest * 1000).toFixed(1),
     });
   }

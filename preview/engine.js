@@ -90,7 +90,7 @@ function int16(b64) {
 
 export function decodeMotion(json) {
   if (!json || json.format !== 'mocapwork-preview') throw new Error('Not a MocapWork preview file.');
-  if (json.version !== 2) throw new Error('This preview file is from an older exporter. Export it again.');
+  if (json.version !== 3) throw new Error('This preview file is from an older exporter. Export it again.');
   // a file lists the joints it carries; one made before fingers were added still plays
   const names = json.joints || BODY;
   const col = JOINTS.map((j) => names.indexOf(j));
@@ -309,8 +309,24 @@ function parts(name) {
   return p;
 }
 
+/**
+ * True for a bone that only repeats its parent's name. Several exporters, the
+ * Character Creator ones among them, end every joint with a same-named leaf.
+ * Treating those as joints puts two canonical joints on one bone.
+ */
+function repeatsParent(bone) {
+  if (!bone.parent) return false;
+  const a = parts(bone.name);
+  const b = parts(bone.parent.name);
+  return a.core === b.core && a.side === b.side;
+}
+
+function usable(bone, pool) {
+  return pool.has(bone) && !parts(bone.name).helper && !repeatsParent(bone);
+}
+
 function realParent(bone, pool) {
-  for (let b = bone.parent; b; b = b.parent) if (pool.has(b) && !parts(b.name).helper) return b;
+  for (let b = bone.parent; b; b = b.parent) if (usable(b, pool)) return b;
   return null;
 }
 
@@ -364,7 +380,7 @@ export function autoMap(root) {
     for (const test of tests) {
       const hit = all.find((b) => {
         const p = parts(b.name);
-        return !p.helper && p.side === side && test(p);
+        return !p.helper && !repeatsParent(b) && p.side === side && test(p);
       });
       if (hit) return hit;
     }
@@ -385,7 +401,7 @@ export function autoMap(root) {
       if (upper) map[`${side}UpperArm`] = upper;
       // fingers: the bones under the hand named for each finger, knuckle outwards
       const under = [];
-      hand.traverse((o) => { if (o !== hand && pool.has(o) && !parts(o.name).helper) under.push(o); });
+      hand.traverse((o) => { if (o !== hand && usable(o, pool)) under.push(o); });
       for (const [finger, word] of Object.entries(FINGERS)) {
         let chain = under.filter((b) => word.test(parts(b.name).core) && !/meta|carpal|palm|end$|tip$|nub$/.test(parts(b.name).core));
         const numbered = chain.filter((b) => /\d$/.test(parts(b.name).core));
@@ -413,7 +429,7 @@ export function autoMap(root) {
       // the toe joint: nearest bone below the foot called toe or ball
       let level = foot.children.filter((c) => pool.has(c));
       for (let depth = 0; depth < 2 && level.length && !map[`${side}Toes`]; depth++) {
-        const toes = level.find((c) => /toe|ball/.test(parts(c.name).core) && !parts(c.name).helper);
+        const toes = level.find((c) => /toe|ball/.test(parts(c.name).core) && usable(c, pool));
         if (toes) map[`${side}Toes`] = toes;
         level = level.flatMap((c) => c.children.filter((d) => pool.has(d)));
       }
@@ -432,7 +448,7 @@ export function autoMap(root) {
     const chain = chainUp(head).slice(1);
     const stop = chain.indexOf(hips);
     const between = (stop >= 0 ? chain.slice(0, stop) : []).reverse()
-      .filter((b) => pool.has(b) && !parts(b.name).helper);
+      .filter((b) => usable(b, pool));
     let necks = between.filter((b) => /neck/.test(parts(b.name).core));
     const spines = between.filter((b) => !necks.includes(b));
     if (!necks.length && spines.length > 1) necks = [spines.pop()];
@@ -463,6 +479,29 @@ const _v2 = new THREE.Vector3();
 const _q1 = new THREE.Quaternion();
 const _m = new THREE.Matrix4();
 const _box = new THREE.Box3();
+
+const _FWD = new THREE.Vector3(0, 0, 1);
+const _UP = new THREE.Vector3(0, 1, 0);
+
+/**
+ * The rotation that takes a bone pointing `from` to point `to`.
+ *
+ * The short way round would leave the roll about the bone to chance, so an
+ * arm resting at an angle ends up wrung around its own length by a constant
+ * amount: the elbow looks twisted and the skin winds like a sweet wrapper.
+ * Both axes are therefore pinned, using the body's forward as the second
+ * reference (its up where the bone points nearly forward). The exporter
+ * builds the animation's reference pose exactly the same way.
+ */
+function align(from, to) {
+  const frame = (dir) => {
+    const e1 = dir.clone().normalize();
+    const r = (Math.abs(e1.dot(_FWD)) < 0.95 ? _FWD : _UP).clone();
+    const e2 = r.addScaledVector(e1, -r.dot(e1)).normalize();
+    return new THREE.Matrix4().makeBasis(e1, e2, new THREE.Vector3().crossVectors(e1, e2));
+  };
+  return new THREE.Quaternion().setFromRotationMatrix(frame(to).multiply(frame(from).invert()));
+}
 
 function worldPos(o) { return o.getWorldPosition(new THREE.Vector3()); }
 function worldQuat(o) { return o.getWorldQuaternion(new THREE.Quaternion()); }
@@ -582,9 +621,7 @@ export class Retargeter {
       rest[j] = worldQuat(m[j]);
       if (ALIGN[j] && m[CHILD[j]]) {
         _v1.copy(worldPos(m[CHILD[j]])).sub(worldPos(m[j]));
-        if (_v1.lengthSq() > 1e-12) {
-          swing[j] = new THREE.Quaternion().setFromUnitVectors(_v1.normalize(), _v2.fromArray(ALIGN[j]));
-        }
+        if (_v1.lengthSq() > 1e-12) swing[j] = align(_v1, _v2.fromArray(ALIGN[j]));
       }
     }
     const neutral = {};
