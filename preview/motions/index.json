@@ -730,26 +730,5 @@
   "file": "sway02.json",
   "duration": 35.65,
   "title": "Sway"
- },
- {
-  "id": "voshartlook01",
-  "name": "voshartlook01",
-  "file": "voshartlook01.json",
-  "duration": 22.3,
-  "title": "Voshelle art look 01"
- },
- {
-  "id": "voshartlook02",
-  "name": "voshartlook02",
-  "file": "voshartlook02.json",
-  "duration": 57.6,
-  "title": "Voshelle art look 02"
- },
- {
-  "id": "voshtablewalk01",
-  "name": "voshtablewalk01",
-  "file": "voshtablewalk01.json",
-  "duration": 29.4,
-  "title": "Voshelle table walk"
  }
 ]

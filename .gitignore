@@ -18,3 +18,5 @@ testdata/
 # not for sale: the Art Frame Cut takes must not reach the site, even if an
 # export drops them back into the motions folder
 preview/motions/artcut*.json
+preview/motions/voshartlook*.json
+preview/motions/voshtablewalk*.json
