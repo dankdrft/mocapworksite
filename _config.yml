@@ -1,0 +1,6 @@
+# GitHub Pages publishes every file in this repository to mocapwork.com.
+# These are not part of the website, so they are kept out of it.
+exclude:
+  - README.md
+  - supabase
+  - testdata

@@ -4,25 +4,31 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>404 — MocapWork</title>
+<meta name="theme-color" content="#0B0B0B" />
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+<!-- absolute paths: this page is served for any address that does not exist -->
+<link rel="stylesheet" href="/assets/site.css" />
 <style>
-  :root{--ink:#0B0B0B;--line-2:#343434;--text:#F5F5F4;--text-2:#A1A1A6;--accent:#A3E635}
-  *{box-sizing:border-box;margin:0;padding:0}
-  body{background:var(--ink);color:var(--text);font-family:'JetBrains Mono',ui-monospace,monospace;min-height:100vh;display:flex;align-items:center;justify-content:center;text-align:center;padding:24px}
-  .code{font-family:'Oswald',sans-serif;font-weight:700;font-size:clamp(72px,18vw,180px);line-height:.9;text-transform:uppercase}
-  .code .g{color:var(--accent)}
-  p{color:var(--text-2);font-size:12px;letter-spacing:.14em;text-transform:uppercase;margin:18px 0 28px}
-  a{display:inline-block;font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--ink);background:var(--accent);padding:12px 22px;border-radius:8px;text-decoration:none;font-weight:500}
-  a:hover{background:#b6f24f}
+  body{min-height:100vh;display:flex;flex-direction:column}
+  .lost{flex:1;display:grid;place-items:center;text-align:center;padding:48px var(--pad)}
+  .code{font-family:var(--display);font-weight:800;font-stretch:118%;letter-spacing:-.04em;font-size:clamp(96px,22vw,240px);line-height:.85}
+  .lost p{margin:22px 0 30px}
 </style>
 </head>
 <body>
+<header class="site-head">
+  <div class="wrap nav">
+    <a class="brand" href="/"><span class="mark" aria-hidden="true"></span><span>Mocap<span class="accent">Work</span></span></a>
+  </div>
+</header>
+<main class="lost">
   <div>
     <div class="code">4<span class="g">0</span>4</div>
-    <p>Frame dropped — no page at this address.</p>
-    <a href="/">Back to MocapWork</a>
+    <p class="mono">Frame dropped — no page at this address.</p>
+    <a class="btn btn-solid" href="/">Back to MocapWork</a>
   </div>
+</main>
 </body>
 </html>

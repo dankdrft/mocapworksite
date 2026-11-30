@@ -1,0 +1,664 @@
+// MocapWork live preview engine.
+//
+// Plays a preview-grade motion file on any humanoid character. A motion file
+// holds, for 22 body segments and 30 finger segments, how far each has turned away from a neutral
+// T-pose, plus the path of the point between the hip joints in leg
+// lengths. This module works out which of the character's bones are
+// which, how the character stands at rest, and turns each frame into bone
+// rotations for that particular skeleton.
+//
+// Nothing here can write an animation file: there is no export path.
+import * as THREE from 'three';
+
+/** The body. */
+export const BODY = [
+  'hips', 'spine', 'chest', 'upperChest', 'neck', 'head',
+  'leftShoulder', 'leftUpperArm', 'leftLowerArm', 'leftHand',
+  'rightShoulder', 'rightUpperArm', 'rightLowerArm', 'rightHand',
+  'leftUpperLeg', 'leftLowerLeg', 'leftFoot', 'leftToes',
+  'rightUpperLeg', 'rightLowerLeg', 'rightFoot', 'rightToes',
+];
+/** Three segments per finger, knuckle outwards, and how a finger is named in a bone name. */
+const FINGERS = { Thumb: /thumb/, Index: /index|pointer/, Middle: /mid/, Ring: /ring/, Little: /pinky|pinkie|little/ };
+export const FINGER_JOINTS = ['left', 'right'].flatMap((side) => Object.keys(FINGERS).flatMap(
+  (finger) => [1, 2, 3].map((i) => `${side}${finger}${i}`),
+));
+/** Every joint a motion can drive: the body, then the fingers. */
+export const JOINTS = [...BODY, ...FINGER_JOINTS];
+const INDEX = Object.fromEntries(JOINTS.map((j, i) => [j, i]));
+
+export const JOINT_PARENT = {
+  spine: 'hips', chest: 'spine', upperChest: 'chest', neck: 'upperChest', head: 'neck',
+  leftShoulder: 'upperChest', leftUpperArm: 'leftShoulder', leftLowerArm: 'leftUpperArm', leftHand: 'leftLowerArm',
+  rightShoulder: 'upperChest', rightUpperArm: 'rightShoulder', rightLowerArm: 'rightUpperArm', rightHand: 'rightLowerArm',
+  leftUpperLeg: 'hips', leftLowerLeg: 'leftUpperLeg', leftFoot: 'leftLowerLeg', leftToes: 'leftFoot',
+  rightUpperLeg: 'hips', rightLowerLeg: 'rightUpperLeg', rightFoot: 'rightLowerLeg', rightToes: 'rightFoot',
+};
+for (const j of FINGER_JOINTS) {
+  const n = Number(j.slice(-1));
+  JOINT_PARENT[j] = n === 1 ? `${j.startsWith('left') ? 'left' : 'right'}Hand` : j.slice(0, -1) + (n - 1);
+}
+
+export const JOINT_LABELS = {
+  hips: 'Hips', spine: 'Spine', chest: 'Chest', upperChest: 'Upper chest', neck: 'Neck', head: 'Head',
+  leftShoulder: 'Left collar', leftUpperArm: 'Left upper arm', leftLowerArm: 'Left forearm', leftHand: 'Left hand',
+  rightShoulder: 'Right collar', rightUpperArm: 'Right upper arm', rightLowerArm: 'Right forearm', rightHand: 'Right hand',
+  leftUpperLeg: 'Left thigh', leftLowerLeg: 'Left shin', leftFoot: 'Left foot', leftToes: 'Left toes',
+  rightUpperLeg: 'Right thigh', rightLowerLeg: 'Right shin', rightFoot: 'Right foot', rightToes: 'Right toes',
+};
+for (const j of FINGER_JOINTS) {
+  const [, side, finger, n] = /^(left|right)([A-Z][a-z]+)(\d)$/.exec(j);
+  JOINT_LABELS[j] = `${side === 'left' ? 'Left' : 'Right'} ${finger.toLowerCase()} ${n}`;
+}
+
+/** Joints a character needs for the preview to look right. The rest are optional. */
+export const REQUIRED = [
+  'hips', 'head',
+  'leftUpperArm', 'leftLowerArm', 'leftHand', 'rightUpperArm', 'rightLowerArm', 'rightHand',
+  'leftUpperLeg', 'leftLowerLeg', 'leftFoot', 'rightUpperLeg', 'rightLowerLeg', 'rightFoot',
+];
+
+// Limbs are straightened to these directions to define the neutral pose
+// (character facing +Z, Y up, its left towards +X). Trunk, head and feet are
+// taken as they stand in the character's own rest pose.
+export const ALIGN = {
+  leftUpperArm: [1, 0, 0], leftLowerArm: [1, 0, 0],
+  rightUpperArm: [-1, 0, 0], rightLowerArm: [-1, 0, 0],
+  leftUpperLeg: [0, -1, 0], leftLowerLeg: [0, -1, 0],
+  rightUpperLeg: [0, -1, 0], rightLowerLeg: [0, -1, 0],
+};
+export const CHILD = {
+  leftUpperArm: 'leftLowerArm', leftLowerArm: 'leftHand',
+  rightUpperArm: 'rightLowerArm', rightLowerArm: 'rightHand',
+  leftUpperLeg: 'leftLowerLeg', leftLowerLeg: 'leftFoot',
+  rightUpperLeg: 'rightLowerLeg', rightLowerLeg: 'rightFoot',
+};
+// A hand and its fingers are straightened along with their forearm, so an
+// A-pose character's hands do not stay angled down once its arms are level.
+const FOLLOW = { leftHand: 'leftLowerArm', rightHand: 'rightLowerArm' };
+for (const j of FINGER_JOINTS) FOLLOW[j] = `${j.startsWith('left') ? 'left' : 'right'}LowerArm`;
+
+// ---------------------------------------------------------------------------
+// motion files
+// ---------------------------------------------------------------------------
+function int16(b64) {
+  const s = atob(b64);
+  const u8 = new Uint8Array(s.length);
+  for (let i = 0; i < s.length; i++) u8[i] = s.charCodeAt(i);
+  return new Int16Array(u8.buffer);
+}
+
+export function decodeMotion(json) {
+  if (!json || json.format !== 'mocapwork-preview') throw new Error('Not a MocapWork preview file.');
+  if (json.version !== 2) throw new Error('This preview file is from an older exporter. Export it again.');
+  // a file lists the joints it carries; one made before fingers were added still plays
+  const names = json.joints || BODY;
+  const col = JOINTS.map((j) => names.indexOf(j));
+  return {
+    name: json.name, fps: json.fps, frames: json.frames, duration: json.duration,
+    width: names.length, col,
+    present: JOINTS.map((j, k) => col[k] >= 0 && (!json.present || !!json.present[col[k]])),
+    posScale: json.posScale, rot: int16(json.rot), pos: int16(json.pos),
+  };
+}
+
+export async function loadMotion(url) {
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`Could not load ${url} (${res.status}).`);
+  return decodeMotion(await res.json());
+}
+
+export class Pose {
+  constructor() {
+    this.quats = JOINTS.map(() => new THREE.Quaternion());
+    this.pos = new THREE.Vector3(0, 1, 0);
+    this.present = JOINTS.map(() => true);
+  }
+
+  copy(other) {
+    for (let k = 0; k < JOINTS.length; k++) this.quats[k].copy(other.quats[k]);
+    this.pos.copy(other.pos);
+    this.present = other.present;
+    return this;
+  }
+}
+
+const _a = new THREE.Quaternion();
+const _b = new THREE.Quaternion();
+
+function readQuat(m, frame, k, out) {
+  const o = (frame * m.width + m.col[k]) * 3;
+  const x = m.rot[o] / 32767, y = m.rot[o + 1] / 32767, z = m.rot[o + 2] / 32767;
+  return out.set(x, y, z, Math.sqrt(Math.max(0, 1 - x * x - y * y - z * z)));
+}
+
+/** Fill `pose` with the motion at time t (seconds), blending between stored frames. */
+export function sampleMotion(m, t, pose) {
+  const f = Math.min(Math.max(t, 0), m.duration) * m.fps;
+  const i0 = Math.min(Math.floor(f), m.frames - 1);
+  const i1 = Math.min(i0 + 1, m.frames - 1);
+  const a = f - i0;
+  for (let k = 0; k < JOINTS.length; k++) {
+    if (!m.present[k]) { pose.quats[k].identity(); continue; }
+    readQuat(m, i0, k, _a);
+    readQuat(m, i1, k, _b);
+    if (_a.dot(_b) < 0) _b.set(-_b.x, -_b.y, -_b.z, -_b.w);
+    pose.quats[k].set(
+      _a.x + (_b.x - _a.x) * a, _a.y + (_b.y - _a.y) * a, _a.z + (_b.z - _a.z) * a, _a.w + (_b.w - _a.w) * a,
+    ).normalize();
+  }
+  const s = m.posScale;
+  const p0 = i0 * 3, p1 = i1 * 3;
+  pose.pos.set(
+    (m.pos[p0] + (m.pos[p1] - m.pos[p0]) * a) / s,
+    (m.pos[p0 + 1] + (m.pos[p1 + 1] - m.pos[p0 + 1]) * a) / s,
+    (m.pos[p0 + 2] + (m.pos[p1 + 2] - m.pos[p0 + 2]) * a) / s,
+  );
+  pose.present = m.present;
+  return pose;
+}
+
+/**
+ * Keeps time for one motion at a time. Changing motion, or looping, blends
+ * from the pose the character was in so nothing snaps.
+ */
+export class Player {
+  constructor() {
+    this.motion = null;
+    this.time = 0;
+    this.playing = true;
+    this.speed = 1;
+    this.loop = true;
+    this.fadeTime = 0.3;
+    this.pose = new Pose();
+    this._from = new Pose();
+    this._peek = new Pose();
+    this._fade = 0;
+    this._cut = null;
+  }
+
+  get duration() { return this.motion ? this.motion.duration : 0; }
+
+  setMotion(motion, time = 0) {
+    this._beginCut(motion, time);
+    this.motion = motion;
+    this.time = time;
+    return this.sample();
+  }
+
+  seek(time) {
+    this.time = Math.min(Math.max(time, 0), this.duration);
+    this._fade = 0;
+    return this.sample();
+  }
+
+  /** Advance by dt seconds of real time and return the pose to show. */
+  update(dt) {
+    if (!this.motion) return this.pose;
+    if (this.playing) {
+      let t = this.time + dt * this.speed;
+      if (t >= this.motion.duration) {
+        if (this.loop && this.motion.duration > 0) {
+          this._beginCut(this.motion, 0);
+          t = 0;
+        } else {
+          t = this.motion.duration;
+          this.playing = false;
+        }
+      }
+      this.time = t;
+    }
+    if (this._fade > 0) this._fade = Math.max(0, this._fade - dt / this.fadeTime);
+    return this.sample();
+  }
+
+  sample() {
+    if (!this.motion) return this.pose;
+    sampleMotion(this.motion, this.time, this.pose);
+    if (this._fade > 0) {
+      const w = this._fade * this._fade * (3 - 2 * this._fade);
+      for (let k = 0; k < JOINTS.length; k++) this.pose.quats[k].slerp(this._from.quats[k], w);
+      this.pose.pos.lerp(this._from.pos, w);
+    }
+    return this.pose;
+  }
+
+  /**
+   * How far the character jumped across the floor at the last change of
+   * motion or loop, in leg lengths, or null. A viewer moves its
+   * camera by the same amount so the jump is not seen. Cleared once read.
+   */
+  takeCut() {
+    const c = this._cut;
+    this._cut = null;
+    return c;
+  }
+
+  _beginCut(next, time) {
+    if (!this.motion) return;
+    this._from.copy(this.pose);
+    sampleMotion(next, time, this._peek);
+    const cut = this._cut || new THREE.Vector3();
+    cut.x += this._peek.pos.x - this._from.pos.x;
+    cut.z += this._peek.pos.z - this._from.pos.z;
+    this._cut = cut;
+    this._from.pos.x = this._peek.pos.x;
+    this._from.pos.z = this._peek.pos.z;
+    this._fade = 1;
+  }
+}
+
+// ---------------------------------------------------------------------------
+// working out which bone is which
+// ---------------------------------------------------------------------------
+const HELPER = /twist|roll|share|helper|adjust|corrective|offset|(^|[^a-z])ik([^a-z]|$)|pole|nub$|socket|weapon|attach/;
+const FINGER = /thumb|index|middle|ring|pinky|pinkie|little|finger|carpal/;
+const nameCache = new Map();
+let shared = '';        // what nearly every bone name of the character being matched starts with
+
+/**
+ * The longest start that at least four in five bone names have in common:
+ * a character name or rig prefix ("Zach2Hips", "Zach2LeftArm" -> "Zach2").
+ */
+function sharedPrefix(names) {
+  if (names.length < 6) return '';
+  const count = new Map();
+  for (const n of names) {
+    for (let len = 1; len <= Math.min(n.length - 1, 48); len++) {
+      const p = n.slice(0, len);
+      count.set(p, (count.get(p) || 0) + 1);
+    }
+  }
+  let best = '';
+  for (const [p, c] of count) if (c >= 0.8 * names.length && p.length > best.length) best = p;
+  return best;
+}
+
+/** Split a bone name into its side and what is left once prefixes are gone. */
+function parts(name) {
+  const full = String(name || '');
+  const key = `${shared}\u0000${full}`;
+  let p = nameCache.get(key);
+  if (p) return p;
+  let s = shared && full.startsWith(shared) ? full.slice(shared.length) : full;
+  s = s.slice(Math.max(s.lastIndexOf(':'), s.lastIndexOf('|')) + 1);                // namespaces
+  s = s.replace(/^mixamorig\d*[\s_.\-:]*/i, '')
+    .replace(/^valvebiped[\s_.]*bip\d+[\s_.\-:]+/i, '')
+    .replace(/^(cc_base|base|bip\d*|def|org|j_bip|j_sec|j_adj|sec|adj|rig|skel|bn|jnt)[\s_.\-:]+/i, '')
+    .replace(/^(c|m|mid|center|centre)[\s_.\-]+/i, '');
+  const lower = s.toLowerCase();
+  let side = null;
+  let rest = s;
+  let m;
+  if ((m = /left|right/i.exec(s))) {                                    // LeftHand, hand_right
+    side = m[0].toLowerCase();
+    rest = `${s.slice(0, m.index)} ${s.slice(m.index + m[0].length)}`;
+  } else if ((m = /(^|[\s_.\-])([lr])(?=[\s_.\-]|$)/i.exec(s))) {         // hand_l, L_Hand, hand.L
+    side = m[2].toLowerCase() === 'l' ? 'left' : 'right';
+    rest = `${s.slice(0, m.index)} ${s.slice(m.index + m[0].length)}`;
+  } else if ((m = /^([lr])(?=[A-Z])/.exec(s))) {                        // lHand, rShin
+    side = m[1] === 'l' ? 'left' : 'right';
+    rest = s.slice(1);
+  } else if ((m = /[a-z0-9]([LR])(\d*)$/.exec(s))) {                    // handL, thighR001 (a loader drops the dot)
+    side = m[1] === 'L' ? 'left' : 'right';
+    rest = `${s.slice(0, m.index + 1)} ${m[2]}`;
+  }
+  const core = rest.toLowerCase().replace(/[^a-z0-9]/g, '');
+  p = { side, core, base: core.replace(/\d+$/, ''), helper: HELPER.test(lower) && !/neck/.test(lower) };
+  nameCache.set(key, p);
+  return p;
+}
+
+function realParent(bone, pool) {
+  for (let b = bone.parent; b; b = b.parent) if (pool.has(b) && !parts(b.name).helper) return b;
+  return null;
+}
+
+/** The limb segment above `bone`. A segment split into several bones counts once, from its top. */
+function segmentAbove(bone, pool) {
+  let p = realParent(bone, pool);
+  if (!p) return null;
+  const { base, side } = parts(p.name);
+  for (let q = realParent(p, pool); q && base; q = realParent(q, pool)) {
+    const pq = parts(q.name);
+    if (pq.base !== base || pq.side !== side) break;
+    p = q;
+  }
+  return p;
+}
+
+function chainUp(bone) {
+  const out = [];
+  for (let b = bone; b; b = b.parent) out.push(b);
+  return out;
+}
+
+function lowestCommonAncestor(bones) {
+  const chains = bones.map(chainUp);
+  for (const cand of chains[0]) if (chains.every((c) => c.includes(cand))) return cand;
+  return null;
+}
+
+/** Every object that could be a bone, in hierarchy order. */
+export function listBones(root) {
+  const all = [];
+  root.traverse((o) => { if (o.isBone) all.push(o); });
+  if (!all.length) {
+    root.traverse((o) => { if (o !== root && !o.isMesh && !o.isLight && !o.isCamera && !o.isLine) all.push(o); });
+  }
+  return all;
+}
+
+/**
+ * Match a character's bones to the body and finger joints by name and by structure.
+ * Knows Mixamo / HumanIK, Unreal, Unity and VRM humanoids, Character Creator,
+ * Daz, Blender (Rigify-style) and 3ds Max Biped naming.
+ * Returns { map: {joint: bone}, missing: [joint, ...] }.
+ */
+export function autoMap(root) {
+  const all = listBones(root);
+  const pool = new Set(all);
+  const map = {};
+  shared = sharedPrefix(all.map((b) => String(b.name || '')));
+  const pick = (side, tests) => {
+    for (const test of tests) {
+      const hit = all.find((b) => {
+        const p = parts(b.name);
+        return !p.helper && p.side === side && test(p);
+      });
+      if (hit) return hit;
+    }
+    return null;
+  };
+
+  for (const side of ['left', 'right']) {
+    const hand = pick(side, [
+      (p) => p.core === 'hand',
+      (p) => p.core === 'wrist' || p.base === 'hand',
+      (p) => /hand|wrist/.test(p.core) && !FINGER.test(p.core),
+    ]);
+    if (hand) {
+      map[`${side}Hand`] = hand;
+      const lower = segmentAbove(hand, pool);
+      const upper = lower && segmentAbove(lower, pool);
+      if (lower) map[`${side}LowerArm`] = lower;
+      if (upper) map[`${side}UpperArm`] = upper;
+      // fingers: the bones under the hand named for each finger, knuckle outwards
+      const under = [];
+      hand.traverse((o) => { if (o !== hand && pool.has(o) && !parts(o.name).helper) under.push(o); });
+      for (const [finger, word] of Object.entries(FINGERS)) {
+        let chain = under.filter((b) => word.test(parts(b.name).core) && !/meta|carpal|palm|end$|tip$|nub$/.test(parts(b.name).core));
+        const numbered = chain.filter((b) => /\d$/.test(parts(b.name).core));
+        if (numbered.length >= 3) chain = numbered;          // "HandIndex" with no number is a palm bone
+        const keep = [];
+        for (const b of chain) {                             // one unbroken chain
+          let inside = !keep.length;
+          for (let p = b.parent; p && !inside; p = p.parent) inside = p === keep[keep.length - 1];
+          if (inside) keep.push(b);
+        }
+        keep.slice(0, 3).forEach((b, i) => { map[`${side}${finger}${i + 1}`] = b; });
+      }
+    }
+    const foot = pick(side, [
+      (p) => p.core === 'foot',
+      (p) => p.core === 'ankle' || p.base === 'foot',
+      (p) => /foot|ankle/.test(p.core) && !/toe|ball|heel/.test(p.core),
+    ]);
+    if (foot) {
+      map[`${side}Foot`] = foot;
+      const lower = segmentAbove(foot, pool);
+      const upper = lower && segmentAbove(lower, pool);
+      if (lower) map[`${side}LowerLeg`] = lower;
+      if (upper) map[`${side}UpperLeg`] = upper;
+      // the toe joint: nearest bone below the foot called toe or ball
+      let level = foot.children.filter((c) => pool.has(c));
+      for (let depth = 0; depth < 2 && level.length && !map[`${side}Toes`]; depth++) {
+        const toes = level.find((c) => /toe|ball/.test(parts(c.name).core) && !parts(c.name).helper);
+        if (toes) map[`${side}Toes`] = toes;
+        level = level.flatMap((c) => c.children.filter((d) => pool.has(d)));
+      }
+    }
+  }
+
+  const head = all.find((b) => parts(b.name).core === 'head' && !parts(b.name).side)
+    || all.find((b) => /^head/.test(parts(b.name).core) && !/end|top|nub|tail/.test(parts(b.name).core));
+  if (head) map.head = head;
+  const anchors = [map.leftUpperLeg, map.rightUpperLeg, head].filter(Boolean);
+  let hips = anchors.length >= 2 ? lowestCommonAncestor(anchors) : null;
+  if (!hips || !pool.has(hips)) hips = all.find((b) => /^(hips?|pelvis)$/.test(parts(b.name).core)) || null;
+  if (hips) map.hips = hips;
+
+  if (hips && head) {
+    const chain = chainUp(head).slice(1);
+    const stop = chain.indexOf(hips);
+    const between = (stop >= 0 ? chain.slice(0, stop) : []).reverse()
+      .filter((b) => pool.has(b) && !parts(b.name).helper);
+    let necks = between.filter((b) => /neck/.test(parts(b.name).core));
+    const spines = between.filter((b) => !necks.includes(b));
+    if (!necks.length && spines.length > 1) necks = [spines.pop()];
+    if (necks.length) map.neck = necks[0];
+    if (spines.length === 1) map.chest = spines[0];
+    else if (spines.length === 2) [map.spine, map.upperChest] = spines;
+    else if (spines.length >= 3) {
+      map.spine = spines[0];
+      map.chest = spines[Math.floor(spines.length / 2)];
+      map.upperChest = spines[spines.length - 1];
+    }
+    // a collar bone sits between the trunk and the upper arm
+    const trunk = new Set([hips, ...between]);
+    for (const side of ['left', 'right']) {
+      const upper = map[`${side}UpperArm`];
+      const above = upper && segmentAbove(upper, pool);
+      if (above && !trunk.has(above)) map[`${side}Shoulder`] = above;
+    }
+  }
+  return { map, missing: REQUIRED.filter((j) => !map[j]) };
+}
+
+// ---------------------------------------------------------------------------
+// retargeting
+// ---------------------------------------------------------------------------
+const _v1 = new THREE.Vector3();
+const _v2 = new THREE.Vector3();
+const _q1 = new THREE.Quaternion();
+const _m = new THREE.Matrix4();
+const _box = new THREE.Box3();
+
+function worldPos(o) { return o.getWorldPosition(new THREE.Vector3()); }
+function worldQuat(o) { return o.getWorldQuaternion(new THREE.Quaternion()); }
+
+function meshBounds(root) {
+  const box = new THREE.Box3();
+  let any = false;
+  root.traverse((o) => {
+    if (!o.isMesh || !o.geometry || !o.visible) return;
+    try {
+      if (o.isSkinnedMesh) {
+        o.computeBoundingBox();
+        _box.copy(o.boundingBox);
+      } else {
+        if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
+        _box.copy(o.geometry.boundingBox);
+      }
+      if (_box.isEmpty()) return;
+      box.union(_box.applyMatrix4(o.matrixWorld));
+      any = true;
+    } catch (e) { /* a mesh we cannot measure does not stop the preview */ }
+  });
+  return any ? box : null;
+}
+
+export class Retargeter {
+  /**
+   * @param {THREE.Object3D} character  a loaded model (any up axis, scale or facing)
+   * @param {object} [options]  { map } to override the automatic bone matching
+   *
+   * `this.group` is what goes in the scene: the character stood upright on
+   * the floor at the origin, facing +Z, about 1.72 units tall.
+   */
+  constructor(character, options = {}) {
+    this.character = character;
+    this.group = new THREE.Group();
+    this.group.name = 'preview-character';
+    this.group.add(character);
+    this.inPlace = false;
+    this.rest = [];
+    character.traverse((o) => this.rest.push([o, o.quaternion.clone(), o.position.clone()]));
+    this.auto = autoMap(character).map;
+    this.setMap(options.map || this.auto);
+  }
+
+  /** Use this joint-to-bone table (for example after the visitor corrects a match). */
+  setMap(map) {
+    const m = {};
+    for (const j of JOINTS) if (map[j]) m[j] = map[j];
+    const top = m.head || m.neck || m.upperChest || m.chest || m.spine;
+    if (!m.hips || !m.leftUpperLeg || !m.rightUpperLeg || !top) {
+      throw new Error('Could not find a humanoid skeleton in this file. The hips, both thighs and the head are needed.');
+    }
+    this.map = m;
+    this.missing = REQUIRED.filter((j) => !m[j]);
+    this.reset();
+    const g = this.group;
+    const parent = g.parent;
+    if (parent) parent.remove(g);          // measure with nothing above the character
+    g.position.set(0, 0, 0);
+    g.quaternion.identity();
+    g.scale.setScalar(1);
+    try {
+      this._stand(top);
+      this._measure();
+    } finally {
+      if (parent) parent.add(g);
+    }
+  }
+
+  /** Turn, scale and place the character so it stands at the origin facing +Z. */
+  _stand(top) {
+    const g = this.group, m = this.map;
+    g.updateWorldMatrix(true, true);
+    const up = worldPos(top).sub(worldPos(m.hips)).normalize();
+    const left = worldPos(m.leftUpperLeg).sub(worldPos(m.rightUpperLeg));
+    left.addScaledVector(up, -left.dot(up));
+    if (left.lengthSq() < 1e-12 && m.leftUpperArm && m.rightUpperArm) {
+      left.copy(worldPos(m.leftUpperArm)).sub(worldPos(m.rightUpperArm));
+      left.addScaledVector(up, -left.dot(up));
+    }
+    left.normalize();
+    const fwd = new THREE.Vector3().crossVectors(left, up);
+    g.quaternion.setFromRotationMatrix(_m.makeBasis(left, up, fwd)).invert();   // model axes -> neutral axes
+    g.updateWorldMatrix(true, true);
+
+    const lows = ['leftToes', 'rightToes', 'leftFoot', 'rightFoot'].filter((j) => m[j]).map((j) => worldPos(m[j]).y);
+    const hipsY = worldPos(m.hips).y;
+    const topY = worldPos(top).y;
+    const floorBones = lows.length ? Math.min(...lows) : hipsY - 1.3 * (topY - hipsY);
+    const tall = Math.max(topY - floorBones, 1e-6);
+    let lo = floorBones - (m.leftToes || m.rightToes ? 0.015 : 0.05) * tall;
+    let hi = topY + (m.head ? 0.12 : 0.3) * tall;
+    const box = meshBounds(this.character);
+    if (box) {
+      const h = box.max.y - box.min.y;
+      if (h > 0.7 * tall && h < 2.2 * tall && box.min.y < floorBones + 0.1 * tall && box.min.y > floorBones - 0.25 * tall) {
+        lo = box.min.y;
+        hi = box.max.y;
+      }
+    }
+    const scale = 1.72 / Math.max(hi - lo, 1e-6);
+    g.scale.setScalar(scale);
+    g.updateWorldMatrix(true, true);
+    const hips = worldPos(m.hips);
+    g.position.set(-hips.x, -lo * scale, -hips.z);
+    g.updateWorldMatrix(true, true);
+  }
+
+  /** Record how each matched bone is turned in the neutral pose, and the sizes the path is scaled by. */
+  _measure() {
+    const m = this.map;
+    const swing = {};
+    const rest = {};
+    for (const j of JOINTS) {
+      if (!m[j]) continue;
+      rest[j] = worldQuat(m[j]);
+      if (ALIGN[j] && m[CHILD[j]]) {
+        _v1.copy(worldPos(m[CHILD[j]])).sub(worldPos(m[j]));
+        if (_v1.lengthSq() > 1e-12) {
+          swing[j] = new THREE.Quaternion().setFromUnitVectors(_v1.normalize(), _v2.fromArray(ALIGN[j]));
+        }
+      }
+    }
+    const neutral = {};
+    for (const j of JOINTS) {
+      if (!m[j]) continue;
+      const s = swing[j] || swing[FOLLOW[j]];
+      neutral[j] = s ? s.clone().multiply(rest[j]) : rest[j];
+    }
+
+    const seg = (a, b) => (m[a] && m[b] ? worldPos(m[a]).distanceTo(worldPos(m[b])) : 0);
+    const legOf = (s) => {
+      const thigh = seg(`${s}UpperLeg`, `${s}LowerLeg`), shin = seg(`${s}LowerLeg`, `${s}Foot`);
+      return thigh && shin ? thigh + shin : 0;
+    };
+    const legL = legOf('left'), legR = legOf('right');
+    const leg = legL && legR ? 0.5 * (legL + legR) : (legL || legR);
+    const ankles = ['leftFoot', 'rightFoot'].filter((j) => m[j]).map((j) => worldPos(m[j]).y);
+    const mid = worldPos(m.leftUpperLeg).add(worldPos(m.rightUpperLeg)).multiplyScalar(0.5);
+    /** Leg length, hip joint to ankle: what the motion's path is scaled by. */
+    this.leg = leg > 0 ? leg : Math.max(mid.y, 1e-3);
+    /** Height of the ankle above the floor with the foot flat. */
+    this.ankle = leg > 0 && ankles.length ? Math.max(0, Math.min(...ankles)) : 0;
+    /** From the hips bone to the point between the hip joints, at rest. */
+    this.hipToMid = mid.sub(worldPos(m.hips));
+
+    const hipsParent = m.hips.parent;
+    this.hipsParentQuat = worldQuat(hipsParent);
+    this.hipsParentInv = new THREE.Matrix4().copy(hipsParent.matrixWorld).invert();
+
+    // Bones to drive, parents before children: the matched ones and whatever
+    // lies between them. Everything else (fingers, twist bones, hair) is left
+    // exactly as it rests and simply follows.
+    const byBone = new Map(Object.entries(m).map(([j, b]) => [b, j]));
+    const needed = new Set();
+    for (const b of byBone.keys()) for (let o = b; o && o !== hipsParent; o = o.parent) needed.add(o);
+    this.nodes = [];
+    const visit = (o, parent) => {
+      const index = this.nodes.length;
+      const j = byBone.get(o);
+      this.nodes.push({
+        o, parent, joint: j === undefined ? -1 : INDEX[j], neutral: j === undefined ? null : neutral[j],
+        local: o.quaternion.clone(), world: new THREE.Quaternion(),
+      });
+      for (const c of o.children) if (needed.has(c)) visit(c, index);
+    };
+    visit(m.hips, -1);
+  }
+
+  /** Put the character back in its rest pose. */
+  reset() {
+    for (const [o, q, p] of this.rest) {
+      o.quaternion.copy(q);
+      o.position.copy(p);
+    }
+  }
+
+  /** Pose the character from a sampled motion pose. */
+  apply(pose) {
+    const nodes = this.nodes;
+    for (let i = 0; i < nodes.length; i++) {
+      const n = nodes[i];
+      const pw = n.parent < 0 ? this.hipsParentQuat : nodes[n.parent].world;
+      if (n.joint >= 0 && pose.present[n.joint]) {
+        n.world.copy(pose.quats[n.joint]).multiply(n.neutral);
+        n.o.quaternion.copy(_q1.copy(pw).invert()).multiply(n.world);
+      } else {
+        n.o.quaternion.copy(n.local);
+        n.world.copy(pw).multiply(n.local);
+      }
+    }
+    _v1.copy(pose.pos).multiplyScalar(this.leg);
+    _v1.y += this.ankle;
+    if (this.inPlace) { _v1.x = 0; _v1.z = 0; }
+    _v2.copy(this.hipToMid).applyQuaternion(pose.quats[0]);
+    this.map.hips.position.copy(_v1.sub(_v2).applyMatrix4(this.hipsParentInv));
+  }
+}

@@ -1,0 +1,329 @@
+// The preview page: pick an animation, load a character, watch it play.
+// There is no way to save an animation from here, by design.
+import * as THREE from 'three';
+import { BODY, FINGER_JOINTS, JOINTS, JOINT_LABELS, Retargeter, listBones, loadMotion } from './engine.js';
+import { loadMannequin, parseGltf, tidy } from './loaders.js';
+import { Stage } from './stage.js';
+
+const $ = (id) => document.getElementById(id);
+const params = new URLSearchParams(location.search);
+const BLANK ='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=';
+
+const stage = new Stage($('stage'));
+const player = stage.player;
+const motions = new Map();          // id -> decoded motion
+let catalogue = [];
+let currentId = null;
+let inPlace = false;
+
+// ---------------------------------------------------------------------------
+// animations
+// ---------------------------------------------------------------------------
+async function getMotion(entry) {
+  if (!motions.has(entry.id)) motions.set(entry.id, await loadMotion(new URL(`./motions/${entry.file}`, import.meta.url)));
+  return motions.get(entry.id);
+}
+
+async function choose(id) {
+  const entry = catalogue.find((e) => e.id === id);
+  if (!entry) return;
+  currentId = id;
+  for (const b of $('motions').children) b.classList.toggle('on', b.dataset.id === id);
+  try {
+    const m = await getMotion(entry);
+    if (currentId !== id) return;                     // another was picked while this one loaded
+    stage.setMotion(m);
+    player.playing = true;
+    paintTransport();
+  } catch (e) {
+    say(e.message, true);
+  }
+}
+
+function formatClock(t) {
+  const s = Math.max(0, t);
+  return `${String(Math.floor(s / 60)).padStart(2, '0')}:${(s % 60).toFixed(1).padStart(4, '0')}`;
+}
+
+async function loadCatalogue() {
+  const res = await fetch(new URL('./motions/index.json', import.meta.url));
+  catalogue = await res.json();
+  const list = $('motions');
+  list.textContent = '';
+  for (const e of catalogue) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'motion';
+    b.dataset.id = e.id;
+    const name = document.createElement('span');
+    name.textContent = e.title || e.name;
+    const len = document.createElement('span');
+    len.className = 'len';
+    len.textContent = formatClock(e.duration);
+    b.append(name, len);
+    b.addEventListener('click', () => choose(e.id));
+    list.append(b);
+  }
+  if (catalogue.length) await choose(params.get('motion') || catalogue[0].id);
+}
+
+// ---------------------------------------------------------------------------
+// transport
+// ---------------------------------------------------------------------------
+function paintTransport() {
+  $('play').textContent = player.playing ? 'Pause' : 'Play';
+  $('play').classList.toggle('on', player.playing);
+}
+
+stage.onFrame = () => {
+  const d = player.duration;
+  const f = d > 0 ? player.time / d : 0;
+  $('fill').style.width = `${f * 100}%`;
+  $('handle').style.left = `${f * 100}%`;
+  $('clock').textContent = `${formatClock(player.time)} / ${formatClock(d)}`;
+  if ($('play').classList.contains('on') !== player.playing) paintTransport();
+};
+
+function togglePlay() {
+  if (!player.playing && player.time >= player.duration - 1e-3) player.seek(0);
+  player.playing = !player.playing;
+  paintTransport();
+}
+$('play').addEventListener('click', togglePlay);
+
+{
+  const scrub = $('scrub');
+  let wasPlaying = false;
+  const seekTo = (e) => {
+    const r = scrub.getBoundingClientRect();
+    player.seek(Math.min(Math.max((e.clientX - r.left) / r.width, 0), 1) * player.duration);
+  };
+  scrub.addEventListener('pointerdown', (e) => {
+    scrub.setPointerCapture(e.pointerId);
+    wasPlaying = player.playing;
+    player.playing = false;
+    scrub.classList.add('drag');
+    seekTo(e);
+  });
+  scrub.addEventListener('pointermove', (e) => { if (scrub.hasPointerCapture(e.pointerId)) seekTo(e); });
+  const release = (e) => {
+    if (!scrub.hasPointerCapture(e.pointerId)) return;
+    scrub.releasePointerCapture(e.pointerId);
+    scrub.classList.remove('drag');
+    player.playing = wasPlaying;
+    paintTransport();
+  };
+  scrub.addEventListener('pointerup', release);
+  scrub.addEventListener('pointercancel', release);
+}
+
+for (const b of document.querySelectorAll('[data-speed]')) {
+  b.addEventListener('click', () => {
+    player.speed = Number(b.dataset.speed);
+    for (const o of document.querySelectorAll('[data-speed]')) o.classList.toggle('on', o === b);
+  });
+}
+const toggle = (id, fn) => $(id).addEventListener('click', () => fn($(id).classList.toggle('on')));
+toggle('inplace', (on) => { inPlace = on; if (stage.retargeter) stage.retargeter.inPlace = on; });
+toggle('bones', (on) => { stage.showBones = on; });
+toggle('loop', (on) => { player.loop = on; });
+
+window.addEventListener('keydown', (e) => {
+  if (/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
+  if (e.code === 'Space') { e.preventDefault(); togglePlay(); }
+  if (e.code === 'ArrowLeft' || e.code === 'ArrowRight') {
+    e.preventDefault();
+    const step = (e.shiftKey ? 1 : 0.05) * (e.code === 'ArrowLeft' ? -1 : 1);
+    player.playing = false;
+    player.seek(player.time + step);
+    paintTransport();
+  }
+});
+
+// ---------------------------------------------------------------------------
+// characters
+// ---------------------------------------------------------------------------
+function say(text, bad = false) {
+  $('status').textContent = text;
+  $('status').classList.toggle('bad', bad);
+}
+
+async function parseCharacter(files) {
+  const list = [...files];
+  const main = list.find((f) => /\.(glb|gltf|vrm|fbx)$/i.test(f.name));
+  if (!main) throw new Error('That is not a character file this page can open. Use FBX, GLB, glTF or VRM.');
+  const urls = new Map(list.map((f) => [f.name.toLowerCase(), URL.createObjectURL(f)]));
+  const manager = new THREE.LoadingManager();
+  manager.setURLModifier((url) => {
+    if (/^(blob:|data:)/.test(url)) return url;
+    const base = decodeURIComponent(url.split(/[\\/]/).pop().split('?')[0]).toLowerCase();
+    if (urls.has(base)) return urls.get(base);
+    // a texture the visitor did not include: show the model without it rather than fail
+    return /\.(png|jpe?g|tga|bmp|gif|webp|tiff?|dds|psd|exr)$/.test(base) ? BLANK : url;
+  });
+  // resolves once every texture the file asked for has arrived or failed
+  let pending = false;
+  const settled = new Promise((resolve) => {
+    manager.onStart = () => { pending = true; };
+    manager.onLoad = resolve;
+    setTimeout(resolve, 6000);
+  });
+  try {
+    const buffer = await main.arrayBuffer();
+    if (/\.fbx$/i.test(main.name)) {
+      const { FBXLoader } = await import('three/addons/loaders/FBXLoader.js');
+      const object = new FBXLoader(manager).parse(buffer, '');
+      if (pending) await settled;
+      return { object: tidy(object), name: main.name };
+    }
+    return { object: await parseGltf(buffer, manager), name: main.name };
+  } finally {
+    setTimeout(() => urls.forEach((u) => URL.revokeObjectURL(u)), 60000);
+  }
+}
+
+const HOUSE = 'Mannequin';
+let mannequin = null;        // the house character, kept so going back to it is instant
+
+function show(rt, label) {
+  rt.inPlace = inPlace;
+  stage.setCharacter(rt);
+  $('charname').textContent = label;
+  fillMapping(rt);
+  reportMatch(rt);
+  $('standin').hidden = label === HOUSE;
+}
+
+function useCharacter(object, label) {
+  show(new Retargeter(object), label);          // throws if this is not a humanoid
+}
+
+/** The character shown until a visitor loads their own. */
+async function useMannequin() {
+  if (!mannequin) {
+    say('Loading…');
+    mannequin = await loadMannequin();
+  }
+  show(mannequin, HOUSE);
+}
+
+function reportMatch(rt) {
+  const n = BODY.filter((j) => rt.map[j]).length;
+  const f = FINGER_JOINTS.filter((j) => rt.map[j]).length;
+  const fingers = f ? `${f} of ${FINGER_JOINTS.length} finger joints` : 'no finger bones found, so the hands stay as they are';
+  if (rt.missing.length) {
+    say(`${n} of ${BODY.length} body joints matched, ${fingers}. Not found: ${rt.missing.map((j) => JOINT_LABELS[j].toLowerCase()).join(', ')}. Pick them under Bone matching.`, true);
+  } else {
+    say(`${n} of ${BODY.length} body joints matched, ${fingers}.`);
+  }
+}
+
+function fillMapping(rt) {
+  const bones = listBones(rt.character);
+  const table = $('mapping');
+  const fingerTable = $('fingermap');
+  table.textContent = '';
+  fingerTable.textContent = '';
+  for (const j of JOINTS) {
+    const row = document.createElement('label');
+    row.className = 'maprow';
+    const name = document.createElement('span');
+    name.textContent = JOINT_LABELS[j];
+    const sel = document.createElement('select');
+    sel.dataset.joint = j;
+    sel.add(new Option('not used', ''));
+    bones.forEach((b, i) => sel.add(new Option(b.name || `bone ${i}`, String(i))));
+    sel.value = rt.map[j] ? String(bones.indexOf(rt.map[j])) : '';
+    sel.classList.toggle('empty', !rt.map[j]);
+    sel.addEventListener('change', () => {
+      const map = {};
+      for (const s of document.querySelectorAll('.maprow select')) if (s.value !== '') map[s.dataset.joint] = bones[Number(s.value)];
+      try {
+        rt.setMap(map);
+        stage.lines.setMap(rt.map);
+        reportMatch(rt);
+      } catch (e) {
+        say(e.message, true);
+      }
+      sel.classList.toggle('empty', sel.value === '');
+    });
+    row.append(name, sel);
+    (BODY.includes(j) ? table : fingerTable).append(row);
+  }
+}
+
+async function openFiles(files) {
+  if (!files || !files.length) return;
+  say('Opening your character…');
+  try {
+    const { object, name } = await parseCharacter(files);
+    useCharacter(object, name);
+  } catch (e) {
+    console.error(e);
+    say(e.message || 'That file could not be opened.', true);
+  }
+}
+
+{
+  const drop = $('drop');
+  $('file').addEventListener('change', (e) => { openFiles(e.target.files); e.target.value = ''; });
+  $('choose').addEventListener('click', () => $('file').click());
+  $('standin').addEventListener('click', () => useMannequin().catch((e) => say(e.message, true)));
+  const over = (on) => (e) => { e.preventDefault(); drop.classList.toggle('over', on); };
+  for (const target of [drop, $('stage')]) {
+    target.addEventListener('dragenter', over(true));
+    target.addEventListener('dragover', over(true));
+    target.addEventListener('dragleave', over(false));
+    target.addEventListener('drop', (e) => { over(false)(e); openFiles(e.dataTransfer.files); });
+  }
+  // a file dropped anywhere else must not replace the page
+  window.addEventListener('dragover', (e) => e.preventDefault());
+  window.addEventListener('drop', (e) => e.preventDefault());
+}
+
+// ---------------------------------------------------------------------------
+// start
+// ---------------------------------------------------------------------------
+if (params.get('rig')) {
+  // for testing: one of the engine's block-figure test skeletons instead of the mannequin
+  import('./figure.js').then(({ makeFigure }) => useCharacter(makeFigure({
+    scheme: params.get('rig'), pose: params.get('pose') || 't', axes: params.get('axes') || 'random',
+    model: params.get('model') || undefined,
+    proportions: { legs: Number(params.get('legs')) || 1, arms: Number(params.get('arms')) || 1 },
+  }), `Test rig: ${params.get('rig')}`)).catch((e) => say(e.message, true));
+} else {
+  useMannequin().catch((e) => say(e.message, true));
+}
+if (params.has('bones')) $('bones').click();
+if (params.has('inplace')) $('inplace').click();
+
+window.__preview = {
+  stage,
+  /** Run the engine checks on every loaded animation. */
+  async selfTest() {
+    const { selfTest } = await import('./selftest.js');
+    const all = await Promise.all(catalogue.map(getMotion));
+    return selfTest(all);
+  },
+  /** For testing: compare a preview with the FBX take it was exported from. */
+  async sourceCheck(fbxUrl, id) {
+    const { sourceCheck } = await import('./selftest.js');
+    const motion = /\.json$/.test(id) ? await loadMotion(id) : await getMotion(catalogue.find((e) => e.id === id));
+    return sourceCheck(fbxUrl, motion);
+  },
+  /** For testing: open a character from a URL on this server. */
+  async openUrl(url) {
+    const blob = await (await fetch(url)).blob();
+    await openFiles([new File([blob], url.split('/').pop())]);
+  },
+};
+
+loadCatalogue().then(async () => {
+  if (params.has('selftest')) {
+    const report = await window.__preview.selfTest();
+    const pre = $('selftest');
+    pre.hidden = false;
+    pre.textContent = `SELF TEST ${report.ok ? 'PASSED' : 'FAILED'}\n${JSON.stringify(report.results, null, 1)}`;
+  }
+  if (params.get('char')) await window.__preview.openUrl(params.get('char'));
+}).catch((e) => say(`Could not load the animation list: ${e.message}`, true));

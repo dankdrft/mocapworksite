@@ -8,291 +8,81 @@
 <meta property="og:title" content="MocapWork — Premium motion capture, launching soon" />
 <meta property="og:description" content="Studio-quality, royalty-free mocap for Unreal, Unity, Blender & more. Join the waitlist for first access." />
 <meta property="og:type" content="website" />
+<meta name="theme-color" content="#0B0B0B" />
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600;700&family=Inter:wght@400;500&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
-<style>
-  :root{
-    --ink:#0B0B0B; --surface:#121212; --surface-2:#161616; --line:#242424; --line-2:#343434;
-    --text:#F5F5F4; --text-2:#A1A1A6; --text-3:#6B6B6E;
-    --accent:#A3E635; --accent-deep:#4D7C0F;
-    --display:'Oswald',system-ui,sans-serif;
-    --body:'Inter',system-ui,sans-serif;
-    --mono:'JetBrains Mono',ui-monospace,monospace;
-    --wrap:1180px;
-  }
-  *{box-sizing:border-box;margin:0;padding:0}
-  html{scroll-behavior:smooth}
-  body{background:var(--ink);color:var(--text);font-family:var(--body);line-height:1.6;-webkit-font-smoothing:antialiased}
-  a{color:inherit;text-decoration:none}
-  ::selection{background:var(--accent);color:var(--ink)}
-  .wrap{max-width:var(--wrap);margin:0 auto;padding:0 clamp(18px,4vw,44px)}
-  .mono{font-family:var(--mono);font-size:11px;letter-spacing:.15em;text-transform:uppercase;color:var(--text-3)}
-  .accent{color:var(--accent)}
-  a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-  .skip{position:absolute;left:-999px;top:0;background:var(--accent);color:var(--ink);padding:10px 16px;z-index:100}
-  .skip:focus{left:12px;top:12px}
-  .badge{font-family:var(--mono);font-size:9px;letter-spacing:.14em;text-transform:uppercase;color:var(--accent);border:1px solid var(--accent-deep);border-radius:4px;padding:2px 6px}
-
-  /* header */
-  header{position:sticky;top:0;z-index:60;background:rgba(11,11,11,.92);border-bottom:1px solid var(--line);backdrop-filter:blur(8px)}
-  .nav{display:flex;align-items:center;gap:22px;height:66px}
-  .brand{display:flex;align-items:center;gap:10px;font-family:var(--display);font-weight:600;letter-spacing:.03em;font-size:18px;flex-shrink:0}
-  .brand .dot{width:13px;height:13px;background:var(--accent);border-radius:3px}
-  .navlinks{display:flex;gap:22px;align-items:center;margin-left:auto}
-  .navlinks a{font-size:13px;color:var(--text-2);transition:color .2s;display:flex;align-items:center;gap:7px}
-  .navlinks a:hover{color:var(--text)}
-  .actions{display:flex;align-items:center;gap:14px;flex-shrink:0}
-  .btn{font-family:var(--mono);font-size:11px;letter-spacing:.12em;text-transform:uppercase;padding:10px 18px;border-radius:8px;transition:.2s;display:inline-flex;align-items:center;gap:8px;cursor:pointer;white-space:nowrap;border:none}
-  .btn-solid{background:var(--accent);color:var(--ink);font-weight:500}
-  .btn-solid:hover{background:#b6f24f}
-  .btn-line{border:1px solid var(--line-2);color:var(--text);background:none}
-  .btn-line:hover{border-color:var(--text-2)}
-  .navtoggle{display:none;background:none;border:1px solid var(--line-2);color:var(--text);width:40px;height:40px;border-radius:8px;font-size:18px;cursor:pointer}
-
-  /* hero */
-  .hero{position:relative;overflow:hidden;padding:clamp(56px,9vw,104px) 0 clamp(40px,6vw,64px);border-bottom:1px solid var(--line)}
-  .hero-bg{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;pointer-events:none}
-  .hero-bg svg{width:min(520px,70vw);opacity:.5}
-  .hero-bg .b{stroke:#1c1c1c;stroke-width:2;stroke-linecap:round}
-  .hero-bg .j{fill:#262626}
-  .hero-bg .j.k{fill:var(--accent-deep)}
-  .hero-bg .fl{stroke:var(--line);stroke-width:1}
-  .hero-inner{position:relative;text-align:center;max-width:840px;margin:0 auto}
-  .status{display:inline-flex;align-items:center;gap:9px;border:1px solid var(--line);border-radius:100px;padding:7px 15px;margin-bottom:26px}
-  .status .pulse{width:7px;height:7px;border-radius:50%;background:var(--accent)}
-  .status span{font-family:var(--mono);font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:var(--text-2)}
-  .hero h1{font-family:var(--display);font-weight:700;line-height:.92;letter-spacing:-.01em;font-size:clamp(46px,8vw,104px);text-transform:uppercase}
-  .hero h1 .g{color:var(--accent)}
-  .hero .lede{max-width:560px;margin:24px auto 0;font-size:clamp(16px,2vw,19px);color:var(--text-2)}
-  .hero .lede b{color:var(--text);font-weight:500}
-  .hero-cta{display:flex;gap:12px;flex-wrap:wrap;justify-content:center;margin-top:32px}
-
-  .flow{display:flex;align-items:stretch;justify-content:center;gap:0;margin:clamp(44px,6vw,64px) auto 0;flex-wrap:wrap}
-  .flow .step{display:flex;flex-direction:column;gap:6px;padding:0 clamp(18px,3vw,34px);text-align:left;min-width:180px}
-  .flow .step .n{font-family:var(--mono);font-size:11px;color:var(--accent);letter-spacing:.12em}
-  .flow .step .t{font-family:var(--display);font-weight:600;font-size:19px;letter-spacing:.02em;text-transform:uppercase}
-  .flow .step .d{font-family:var(--mono);font-size:10px;letter-spacing:.06em;text-transform:uppercase;color:var(--text-3)}
-  .flow .sep{align-self:center;color:var(--line-2);font-size:16px}
-
-  .platforms{margin-top:clamp(38px,5vw,52px);padding-top:24px;border-top:1px solid var(--line);display:flex;align-items:center;justify-content:center;gap:24px;flex-wrap:wrap}
-  .platforms .lbl{font-family:var(--mono);font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--text-3)}
-  .platforms .list{display:flex;gap:20px;flex-wrap:wrap;justify-content:center}
-  .platforms .list span{font-family:var(--display);font-weight:500;font-size:15px;letter-spacing:.04em;text-transform:uppercase;color:var(--text-2)}
-
-  /* generic section */
-  .section{padding:clamp(60px,8vw,104px) 0;border-bottom:1px solid var(--line)}
-  .eyebrow{display:flex;align-items:center;gap:14px;margin-bottom:22px}
-  .eyebrow.center{justify-content:center}
-  .eyebrow .bar{width:34px;height:1px;background:var(--accent)}
-  .h2{font-family:var(--display);font-weight:700;line-height:.96;letter-spacing:-.005em;font-size:clamp(38px,6vw,68px);text-transform:uppercase}
-  .h2 .g{color:var(--accent)}
-  .lead{max-width:640px;color:var(--text-2);font-size:clamp(15px,1.8vw,17px);margin-top:20px}
-  .lead b{color:var(--text);font-weight:500}
-  .center-head{text-align:center}
-  .center-head .lead{margin-left:auto;margin-right:auto}
-
-  /* corner-tick cards */
-  .cards{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-top:48px}
-  .card{position:relative;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:24px;transition:border-color .25s}
-  .card:hover{border-color:var(--line-2)}
-  .card::before{content:"";position:absolute;top:0;left:0;width:14px;height:14px;border-top:2px solid var(--accent);border-left:2px solid var(--accent);border-top-left-radius:12px}
-  .card .top{display:flex;justify-content:space-between;font-family:var(--mono);font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--text-3)}
-  .card .top .u{color:var(--text-2)}
-  .card h3{font-family:var(--display);font-weight:600;font-size:22px;letter-spacing:.01em;text-transform:uppercase;margin:20px 0 10px}
-  .card p{color:var(--text-2);font-size:14px}
-  .card .specs{margin-top:18px;border-top:1px solid var(--line);padding-top:12px;display:grid;gap:8px}
-  .card .spec{display:flex;justify-content:space-between;font-family:var(--mono);font-size:10px;letter-spacing:.05em;text-transform:uppercase}
-  .card .spec .k{color:var(--text-3)}
-  .card .spec .v{color:var(--text)}
-
-  /* trust strip */
-  .trust{display:flex;flex-wrap:wrap;justify-content:center;gap:14px 30px;margin-top:40px;padding:22px;border:1px solid var(--line);border-radius:12px}
-  .trust .t{display:flex;align-items:center;gap:9px;font-family:var(--mono);font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--text-2)}
-  .trust .t .dot{width:5px;height:5px;border-radius:50%;background:var(--accent)}
-
-  /* ticker */
-  .strip{border-bottom:1px solid var(--line);background:var(--surface);overflow:hidden}
-  .ticker{display:flex;gap:0;white-space:nowrap;animation:scroll 34s linear infinite}
-  .ticker .i{display:flex;align-items:center;gap:10px;padding:12px 26px;font-family:var(--mono);font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--text-2)}
-  .ticker .i .m{width:4px;height:4px;border-radius:50%;background:var(--accent)}
-  .ticker .i b{color:var(--text);font-weight:500}
-  @keyframes scroll{from{transform:translateX(0)}to{transform:translateX(-50%)}}
-
-  /* waitlist */
-  .waitlist{position:relative;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:clamp(28px,4vw,48px);margin-top:44px;text-align:center}
-  .waitlist::before{content:"";position:absolute;top:0;left:0;width:16px;height:16px;border-top:2px solid var(--accent);border-left:2px solid var(--accent);border-top-left-radius:14px}
-  .waitlist h3{font-family:var(--display);font-weight:700;font-size:clamp(26px,4vw,40px);letter-spacing:-.005em;text-transform:uppercase}
-  .waitlist p{color:var(--text-2);font-size:15px;margin:14px auto 0;max-width:460px}
-  .wl-form{display:flex;gap:10px;max-width:480px;margin:26px auto 0;flex-wrap:wrap}
-  .wl-form input{flex:1;min-width:220px;background:var(--ink);border:1px solid var(--line);color:var(--text);font-family:var(--body);font-size:15px;padding:14px 16px;border-radius:8px}
-  .wl-form input::placeholder{color:var(--text-3)}
-  .wl-form input:hover{border-color:var(--line-2)}
-  .wl-note{font-family:var(--mono);font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--text-3);margin-top:16px}
-  .form-msg{margin-top:16px;font-size:14px;min-height:1.2em}
-  .form-msg.ok{color:var(--accent)}
-  .form-msg.err{color:#f87171}
-
-  /* custom request form */
-  .form-wrap{position:relative;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:clamp(26px,4vw,44px);margin-top:44px}
-  .form-wrap::before{content:"";position:absolute;top:0;left:0;width:16px;height:16px;border-top:2px solid var(--accent);border-left:2px solid var(--accent);border-top-left-radius:14px}
-  .form-grid{display:grid;grid-template-columns:1fr 1fr;gap:18px}
-  .field{display:flex;flex-direction:column;gap:8px}
-  .field.full{grid-column:1 / -1}
-  .field label{font-family:var(--mono);font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--text-3)}
-  input.tin,textarea.tin,.field select{background:var(--ink);border:1px solid var(--line);color:var(--text);font-family:var(--body);font-size:14px;padding:13px 15px;border-radius:8px;width:100%}
-  input.tin::placeholder,textarea.tin::placeholder{color:var(--text-3)}
-  input.tin:hover,textarea.tin:hover,.field select:hover{border-color:var(--line-2)}
-  textarea.tin{resize:vertical;min-height:120px}
-  .field select{appearance:none;cursor:pointer;padding-right:34px;background-image:linear-gradient(45deg,transparent 50%,var(--text-3) 50%),linear-gradient(135deg,var(--text-3) 50%,transparent 50%);background-position:calc(100% - 18px) 55%,calc(100% - 13px) 55%;background-size:5px 5px,5px 5px;background-repeat:no-repeat}
-  .form-actions{display:flex;gap:12px;flex-wrap:wrap;margin-top:24px;align-items:center}
-
-  /* footer */
-  footer{padding:56px 0 34px}
-  .foot-grid{display:grid;grid-template-columns:1.6fr 1fr 1fr 1fr;gap:32px;padding-bottom:36px;border-bottom:1px solid var(--line)}
-  .foot-grid .about{max-width:280px}
-  .foot-grid .about p{color:var(--text-2);font-size:13px;margin-top:14px}
-  .foot-col h5{font-family:var(--mono);font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--text-3);margin-bottom:14px}
-  .foot-col a{display:block;color:var(--text-2);font-size:14px;padding:5px 0}
-  .foot-col a:hover{color:var(--text)}
-  .foot-bot{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;padding-top:24px}
-
-  .reveal{opacity:0;transform:translateY(16px);transition:opacity .6s ease,transform .6s ease}
-  .reveal.in{opacity:1;transform:none}
-
-  @media (max-width:1000px){ .cards{grid-template-columns:1fr 1fr} }
-  @media (max-width:860px){
-    .navlinks{display:none}
-    .navtoggle{display:block;margin-left:auto}
-    .navlinks.open{display:flex;position:absolute;top:66px;left:0;right:0;flex-direction:column;gap:0;background:var(--ink);border-bottom:1px solid var(--line);align-items:stretch;margin-left:0}
-    .navlinks.open a{padding:15px 24px;border-bottom:1px solid var(--line)}
-    .form-grid{grid-template-columns:1fr}
-    .foot-grid{grid-template-columns:1fr 1fr}
-    .flow .sep{display:none}
-    .flow .step{border-left:1px solid var(--line);margin:6px 0}
-  }
-  @media (max-width:560px){
-    .cards{grid-template-columns:1fr}
-    .foot-grid{grid-template-columns:1fr}
-  }
-  @media (prefers-reduced-motion:reduce){
-    html{scroll-behavior:auto}
-    .reveal{opacity:1;transform:none;transition:none}
-    .ticker{animation:none}
-  }
-</style>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="assets/site.css" />
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.min.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+} }
+</script>
 </head>
 <body>
 <a class="skip" href="#waitlist">Skip to waitlist</a>
 
-<header>
+<header class="site-head">
   <div class="wrap nav">
-    <a class="brand" href="#top"><span class="dot" aria-hidden="true"></span> Mocap<span class="accent">Work</span></a>
+    <a class="brand" href="#top"><span class="mark" aria-hidden="true"></span><span>Mocap<span class="accent">Work</span></span></a>
     <nav class="navlinks" id="menu" aria-label="Primary">
-      <a href="#waitlist">Waitlist</a>
-      <a href="#included">What's included</a>
+      <a href="#library">Library</a>
+      <a href="preview/">Live preview <span class="tag">New</span></a>
       <a href="#custom">Custom capture</a>
+      <a href="#included">What's included</a>
     </nav>
     <div class="actions">
       <a class="btn btn-solid" href="#waitlist">Join the waitlist</a>
     </div>
-    <button class="navtoggle" aria-label="Toggle menu" aria-expanded="false" id="toggle">&#9776;</button>
+    <button class="navtoggle" aria-label="Toggle menu" aria-expanded="false" aria-controls="menu" id="toggle">&#9776;</button>
   </div>
 </header>
 
 <main id="top">
-  <!-- HERO -->
+  <!-- HERO: the figure behind the headline is a real capture, playing live -->
   <section class="hero">
-    <div class="hero-bg" aria-hidden="true">
-      <svg viewBox="0 0 200 260" role="img" aria-label="Motion capture wireframe figure">
-        <line class="fl" x1="30" y1="240" x2="170" y2="240" />
-        <line class="fl" x1="55" y1="248" x2="145" y2="248" />
-        <line class="b" x1="100" y1="42" x2="100" y2="120" />
-        <line class="b" x1="100" y1="60" x2="62" y2="98" />
-        <line class="b" x1="62" y1="98" x2="52" y2="140" />
-        <line class="b" x1="100" y1="60" x2="138" y2="98" />
-        <line class="b" x1="138" y1="98" x2="150" y2="140" />
-        <line class="b" x1="100" y1="120" x2="76" y2="176" />
-        <line class="b" x1="76" y1="176" x2="70" y2="232" />
-        <line class="b" x1="100" y1="120" x2="124" y2="176" />
-        <line class="b" x1="124" y1="176" x2="130" y2="232" />
-        <circle class="j k" cx="100" cy="32" r="10" />
-        <circle class="j" cx="100" cy="60" r="4" /><circle class="j" cx="62" cy="98" r="4" />
-        <circle class="j k" cx="52" cy="140" r="4" /><circle class="j" cx="138" cy="98" r="4" />
-        <circle class="j k" cx="150" cy="140" r="4" /><circle class="j" cx="100" cy="120" r="5" />
-        <circle class="j" cx="76" cy="176" r="4" /><circle class="j k" cx="70" cy="232" r="4" />
-        <circle class="j" cx="124" cy="176" r="4" /><circle class="j k" cx="130" cy="232" r="4" />
-      </svg>
-    </div>
+    <div class="hero-glow" aria-hidden="true"></div>
+    <div class="hero-shade" aria-hidden="true"></div>
     <div class="wrap">
       <div class="hero-inner">
         <div class="status"><span class="pulse" aria-hidden="true"></span><span>Launching soon — Las Vegas</span></div>
-        <h1>Premium <span class="g">motion capture</span> for games &amp; film</h1>
+        <h1 class="h1">Premium <span class="g">Motion Capture</span> for Games &amp; Film</h1>
         <p class="lede"><b>Studio-quality</b> mocap animations for all major 3D platforms — instant download, <b>royalty-free</b>, no subscription. The library is on its way.</p>
         <div class="hero-cta">
           <a class="btn btn-solid" href="#waitlist">Join the waitlist</a>
+          <a class="btn btn-line" href="preview/">Try the live preview <span class="arr" aria-hidden="true">&rarr;</span></a>
           <a class="btn btn-line" href="#custom">Request custom capture</a>
         </div>
       </div>
+    </div>
+    <div class="hero-stage" id="hero-stage" data-start="dance01" aria-hidden="true"></div>
+    <aside class="live closed" id="live" aria-label="The motion capture playing behind the headline">
+      <button class="live-head" id="live-toggle" type="button" aria-expanded="false" aria-controls="live-body">
+        <span class="mono"><span class="pulse" aria-hidden="true"></span>Live mocap · click to change</span>
+        <span class="now" id="live-now">&nbsp;</span>
+        <span class="chev" aria-hidden="true"></span>
+      </button>
+      <div class="live-body" id="live-body">
+        <div class="live-list" id="live-list"></div>
+        <div class="live-foot"><a class="textlink" href="preview/">See it on your character <span aria-hidden="true">&rarr;</span></a></div>
+      </div>
+    </aside>
+  </section>
 
+  <!-- HOW IT WORKS -->
+  <section class="band" aria-label="How it works">
+    <div class="wrap">
       <div class="flow">
         <div class="step"><span class="n">01</span><span class="t">Browse</span><span class="d">Game dev · film · virtual production</span></div>
-        <span class="sep" aria-hidden="true">&rarr;</span>
         <div class="step"><span class="n">02</span><span class="t">Purchase</span><span class="d">Premium mocap assets from $1</span></div>
-        <span class="sep" aria-hidden="true">&rarr;</span>
-        <div class="step"><span class="n">03</span><span class="t">Download</span><span class="d">Unreal · Unity · Blender & more</span></div>
+        <div class="step"><span class="n">03</span><span class="t">Download</span><span class="d">Unreal · Unity · Blender &amp; more</span></div>
       </div>
-
       <div class="platforms">
         <span class="lbl">Built for</span>
         <div class="list">
           <span>Unreal</span><span>Unity</span><span>Blender</span><span>Maya</span><span>Cinema 4D</span><span>MotionBuilder</span><span>Houdini</span>
         </div>
-      </div>
-    </div>
-  </section>
-
-  <!-- WHAT'S COMING -->
-  <section class="section" id="pipeline">
-    <div class="wrap">
-      <div class="center-head">
-        <div class="eyebrow center reveal"><span class="bar" aria-hidden="true"></span><span class="mono">Studio-quality · for every project</span></div>
-        <h2 class="h2 reveal">Built for your <span class="g">pipeline</span></h2>
-        <p class="lead reveal">MocapWork is a marketplace of studio-captured motion — built for game developers, filmmakers, and 3D artists. Here's what the library will deliver at launch.</p>
-      </div>
-      <div class="cards">
-        <article class="card reveal">
-          <div class="top"><span class="u">Tool · Free</span><span>FBX / GLB</span></div>
-          <h3>Online 3D Viewer</h3>
-          <p>Preview FBX and GLB files right in your browser — drag and drop your own models, no software required. Free at launch.</p>
-          <div class="specs"><div class="spec"><span class="k">Formats</span><span class="v">FBX · GLB</span></div><div class="spec"><span class="k">Cost</span><span class="v">Free</span></div></div>
-        </article>
-        <article class="card reveal">
-          <div class="top"><span class="u">Cat · G-01</span><span>Game ready</span></div>
-          <h3>Game Development</h3>
-          <p>Optimized mocap for Unreal and Unity — AAA, indie, and everything between. Standard FBX for seamless integration.</p>
-          <div class="specs"><div class="spec"><span class="k">Engines</span><span class="v">Unreal · Unity</span></div><div class="spec"><span class="k">Format</span><span class="v">Standard FBX</span></div></div>
-        </article>
-        <article class="card reveal">
-          <div class="top"><span class="u">Cat · F-02</span><span>Film · TV</span></div>
-          <h3>Film &amp; Animation</h3>
-          <p>High-quality mocap for film, TV, and animated content. Compatible with Blender, Maya, 3ds Max, and Cinema 4D.</p>
-          <div class="specs"><div class="spec"><span class="k">Tools</span><span class="v">Maya · Blender · C4D</span></div><div class="spec"><span class="k">Source</span><span class="v">Studio capture</span></div></div>
-        </article>
-        <article class="card reveal">
-          <div class="top"><span class="u">Delivery</span><span>Instant</span></div>
-          <h3>Instant Download</h3>
-          <p>Buy and download immediately — no subscription. Lifetime access with unlimited re-downloads from your dashboard.</p>
-          <div class="specs"><div class="spec"><span class="k">Access</span><span class="v">Lifetime</span></div><div class="spec"><span class="k">Re-downloads</span><span class="v">Unlimited</span></div></div>
-        </article>
-      </div>
-
-      <div class="trust reveal">
-        <span class="t"><span class="dot" aria-hidden="true"></span>Secure checkout</span>
-        <span class="t"><span class="dot" aria-hidden="true"></span>Instant download</span>
-        <span class="t"><span class="dot" aria-hidden="true"></span>Royalty-free license</span>
-        <span class="t"><span class="dot" aria-hidden="true"></span>Professional quality</span>
-        <span class="t"><span class="dot" aria-hidden="true"></span>No subscription</span>
       </div>
     </div>
   </section>
@@ -303,33 +93,120 @@
       <span class="i"><span class="m"></span><b>No subscription</b> required</span>
       <span class="i"><span class="m"></span><b>FBX format</b> included</span>
       <span class="i"><span class="m"></span><b>Lifetime access</b> to purchases</span>
-      <span class="i"><span class="m"></span><b>Free 3D viewer</b> for FBX & GLB</span>
+      <span class="i"><span class="m"></span><b>Free 3D viewer</b> for FBX &amp; GLB</span>
       <span class="i"><span class="m"></span><b>Instant download</b> after purchase</span>
       <span class="i"><span class="m"></span><b>Royalty-free</b> forever license</span>
       <span class="i"><span class="m"></span><b>No subscription</b> required</span>
       <span class="i"><span class="m"></span><b>FBX format</b> included</span>
       <span class="i"><span class="m"></span><b>Lifetime access</b> to purchases</span>
-      <span class="i"><span class="m"></span><b>Free 3D viewer</b> for FBX & GLB</span>
+      <span class="i"><span class="m"></span><b>Free 3D viewer</b> for FBX &amp; GLB</span>
       <span class="i"><span class="m"></span><b>Instant download</b> after purchase</span>
       <span class="i"><span class="m"></span><b>Royalty-free</b> forever license</span>
     </div>
   </div>
 
+  <!-- THE LIBRARY -->
+  <section class="section" id="library">
+    <div class="wrap">
+      <div class="head">
+        <div>
+          <div class="eyebrow reveal"><span class="bar" aria-hidden="true"></span><span class="mono">Studio-quality · for every project</span></div>
+          <h2 class="h2 reveal">Built for your <span class="g">pipeline</span></h2>
+        </div>
+        <p class="lead reveal">MocapWork is a marketplace of studio-captured motion — built for game developers, filmmakers, and 3D artists. Here's what the library will deliver at launch.</p>
+      </div>
+      <div class="cards">
+        <article class="card reveal">
+          <div class="top">
+            <span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 2.5 20.5 7v10L12 21.5 3.5 17V7z"/><path d="M3.5 7 12 11.5 20.5 7M12 11.5v10"/></svg></span>
+            <span>Tool · Free</span>
+          </div>
+          <h3 class="h3">Online 3D Viewer</h3>
+          <p>Preview FBX and GLB files right in your browser — drag and drop your own models, no software required. Free at launch.</p>
+          <div class="specs"><div class="spec"><span class="k">Formats</span><span class="v">FBX · GLB</span></div><div class="spec"><span class="k">Cost</span><span class="v">Free</span></div></div>
+        </article>
+        <article class="card reveal">
+          <div class="top">
+            <span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="2.5" y="7" width="19" height="10"/><path d="M6.5 12h4M8.5 10v4M15.5 11h.01M17.5 13h.01"/></svg></span>
+            <span>Game ready</span>
+          </div>
+          <h3 class="h3">Game Development</h3>
+          <p>Optimized mocap for Unreal and Unity — AAA, indie, and everything between. Standard FBX for seamless integration.</p>
+          <div class="specs"><div class="spec"><span class="k">Engines</span><span class="v">Unreal · Unity</span></div><div class="spec"><span class="k">Format</span><span class="v">Standard FBX</span></div></div>
+        </article>
+        <article class="card reveal">
+          <div class="top">
+            <span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="17" height="17"/><path d="M7.5 3.5v17M16.5 3.5v17M3.5 8h4M3.5 12h4M3.5 16h4M16.5 8h4M16.5 12h4M16.5 16h4"/></svg></span>
+            <span>Film · TV</span>
+          </div>
+          <h3 class="h3">Film &amp; Animation</h3>
+          <p>High-quality mocap for film, TV, and animated content. Compatible with Blender, Maya, 3ds Max, and Cinema 4D.</p>
+          <div class="specs"><div class="spec"><span class="k">Tools</span><span class="v">Maya · Blender · C4D</span></div><div class="spec"><span class="k">Source</span><span class="v">Studio capture</span></div></div>
+        </article>
+        <article class="card reveal">
+          <div class="top">
+            <span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M13 2.5 5 13.5h6l-1 8 8-11h-6z"/></svg></span>
+            <span>Delivery</span>
+          </div>
+          <h3 class="h3">Instant Download</h3>
+          <p>Buy and download immediately — no subscription. Lifetime access with unlimited re-downloads from your dashboard.</p>
+          <div class="specs"><div class="spec"><span class="k">Access</span><span class="v">Lifetime</span></div><div class="spec"><span class="k">Re-downloads</span><span class="v">Unlimited</span></div></div>
+        </article>
+      </div>
+
+      <div class="trust reveal">
+        <span class="t">Secure checkout</span>
+        <span class="t">Instant download</span>
+        <span class="t">Royalty-free license</span>
+        <span class="t">Professional quality</span>
+        <span class="t">No subscription</span>
+      </div>
+
+      <div class="banner reveal">
+        <span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3.5" y="8.5" width="17" height="4"/><path d="M5 12.5v8h14v-8M12 8.5v12M12 8.5C10.5 4.5 6 5 7 7.5c.6 1.400 3 1 5 1zM12 8.500c1.500-4 6-3.500 5-1-.6 1.400-3 1-5 1z"/></svg></span>
+        <div class="txt">
+          <h3 class="h3">MocapWork Rewards Program</h3>
+          <p>Earn points on every purchase. Redeem for free animations, exclusive packs &amp; more.</p>
+        </div>
+        <span class="tag">Coming soon</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- LIVE PREVIEW -->
+  <section class="section" id="preview">
+    <div class="wrap feature">
+      <div>
+        <div class="eyebrow reveal"><span class="bar" aria-hidden="true"></span><span class="mono">New · Live preview</span></div>
+        <h2 class="h2 reveal">See it on <span class="g">your character</span> before you buy</h2>
+        <p class="lead reveal">Load your own rigged character and watch our captures play on it, right in the browser. No software and no sign-up.</p>
+        <div class="btnrow reveal">
+          <a class="btn btn-solid" href="preview/">Open the live preview <span class="arr" aria-hidden="true">&rarr;</span></a>
+        </div>
+      </div>
+      <div class="steps reveal">
+        <div class="row"><span class="n">01</span><span class="t">Pick an animation</span><span class="d">Choose a capture from the list and watch it on our mannequin.</span></div>
+        <div class="row"><span class="n">02</span><span class="t">Drop in your character</span><span class="d">FBX, GLB, glTF or VRM, rigged as a humanoid. The file opens in your browser and is not uploaded.</span></div>
+        <div class="row"><span class="n">03</span><span class="t">Watch it move</span><span class="d">Bones are matched automatically. Previews play at reduced quality; the file you buy is the full studio take.</span></div>
+      </div>
+    </div>
+  </section>
+
   <!-- WAITLIST -->
   <section class="section" id="waitlist">
-    <div class="wrap">
-      <div class="center-head">
-        <div class="eyebrow center reveal"><span class="bar" aria-hidden="true"></span><span class="mono">01 — Early access</span></div>
+    <div class="wrap signup">
+      <div>
+        <div class="eyebrow reveal"><span class="bar" aria-hidden="true"></span><span class="mono">01 — Early access</span></div>
         <h2 class="h2 reveal">The library is <span class="g">coming</span></h2>
         <p class="lead reveal">We're capturing and packaging the first release now. Join the waitlist and you'll be first through the door — plus early-bird pricing when the store opens.</p>
       </div>
-
-      <div class="waitlist reveal">
-        <h3>Get first access</h3>
+      <div class="panel reveal">
+        <h3 class="h3">Get first access</h3>
         <p>One email when we launch. No spam, no subscription — just the drop.</p>
-        <!-- TODO: replace YOUR_FORM_ID with your Formspree form id (or swap the action for your Supabase endpoint). -->
-        <form class="wl-form" id="waitlist-form" action="https://formspree.io/f/YOUR_FORM_ID" method="POST">
-          <input type="email" name="email" placeholder="you@studio.com" aria-label="Email address" required />
+        <!-- saved to the site's Supabase project by assets/forms.js -->
+        <form class="wl-form" id="waitlist-form" action="#waitlist" method="POST">
+          <input class="hp" type="text" name="company" tabindex="-1" autocomplete="off" aria-hidden="true" />
+          <input type="email" name="email" placeholder="you@studio.com" aria-label="Email address" maxlength="254" required />
           <button class="btn btn-solid" type="submit">Notify me</button>
         </form>
         <div class="form-msg" id="waitlist-msg" role="status" aria-live="polite"></div>
@@ -340,22 +217,27 @@
 
   <!-- CUSTOM REQUEST -->
   <section class="section" id="custom">
-    <div class="wrap">
-      <div class="center-head">
-        <div class="eyebrow center reveal"><span class="bar" aria-hidden="true"></span><span class="mono">02 — Custom capture</span></div>
+    <div class="wrap signup top">
+      <div>
+        <div class="eyebrow reveal"><span class="bar" aria-hidden="true"></span><span class="mono">02 — Custom capture</span></div>
         <h2 class="h2 reveal">Need custom <span class="g">motion capture?</span></h2>
         <p class="lead reveal">Can't wait for the library, or need something specific? Our team captures bespoke animations on a full Vicon stage, tailored to your exact specifications. Tell us what you need.</p>
+        <div class="facts reveal">
+          <span>Full Vicon stage</span>
+          <span>Captured in Las Vegas</span>
+          <span>Tailored to your specification</span>
+        </div>
       </div>
-
-      <div class="form-wrap reveal">
-        <!-- TODO: replace YOUR_FORM_ID with your Formspree form id (or swap the action for your Supabase endpoint). -->
-        <form id="custom-form" action="https://formspree.io/f/YOUR_FORM_ID" method="POST">
+      <div class="panel reveal">
+        <!-- saved to the site's Supabase project by assets/forms.js -->
+        <form id="custom-form" action="#custom" method="POST">
+          <input class="hp" type="text" name="company" tabindex="-1" autocomplete="off" aria-hidden="true" />
           <div class="form-grid">
-            <div class="field"><label for="c-name">Your name</label><input id="c-name" class="tin" type="text" name="name" placeholder="Jordan Rivera" required /></div>
-            <div class="field"><label for="c-email">Email address</label><input id="c-email" class="tin" type="email" name="email" placeholder="jordan@studio.com" required /></div>
+            <div class="field"><label for="c-name">Your name</label><input id="c-name" class="tin" type="text" name="name" placeholder="Jordan Rivera" maxlength="120" required /></div>
+            <div class="field"><label for="c-email">Email address</label><input id="c-email" class="tin" type="email" name="email" placeholder="jordan@studio.com" maxlength="254" required /></div>
             <div class="field"><label for="c-type">Project type</label><select id="c-type" name="project_type"><option value="">Select a project type</option><option>Game development</option><option>Film / TV</option><option>Virtual production</option><option>Other</option></select></div>
             <div class="field"><label for="c-budget">Budget range — optional</label><select id="c-budget" name="budget_range"><option value="">Select budget range</option><option>Under $1k</option><option>$1k – $5k</option><option>$5k – $20k</option><option>$20k+</option></select></div>
-            <div class="field full"><label for="c-details">Describe your custom animation needs</label><textarea id="c-details" class="tin" name="details" placeholder="Number of animations, style, character details, timeline…"></textarea></div>
+            <div class="field full"><label for="c-details">Describe your custom animation needs</label><textarea id="c-details" class="tin" name="details" maxlength="5000" placeholder="Number of animations, style, character details, timeline…"></textarea></div>
           </div>
           <div class="form-actions">
             <button class="btn btn-solid" type="submit">Request custom animation</button>
@@ -369,14 +251,14 @@
 
   <!-- INCLUDED -->
   <section class="section" id="included" style="border-bottom:none">
-    <div class="wrap center-head">
-      <div class="eyebrow center reveal"><span class="bar" aria-hidden="true"></span><span class="mono">Every download, at launch</span></div>
+    <div class="wrap">
+      <div class="eyebrow reveal"><span class="bar" aria-hidden="true"></span><span class="mono">Every download, at launch</span></div>
       <h2 class="h2 reveal">What's <span class="g">included</span></h2>
-      <div class="cards" style="margin-top:44px">
-        <article class="card reveal"><div class="top"><span class="u">01</span><span>License</span></div><h3>Royalty-free</h3><p>Use in commercial projects forever. No attribution, no recurring fees.</p></article>
-        <article class="card reveal"><div class="top"><span class="u">02</span><span>Format</span></div><h3>Standard FBX</h3><p>Industry-standard files that drop into every major engine and DCC tool.</p></article>
-        <article class="card reveal"><div class="top"><span class="u">03</span><span>Access</span></div><h3>Lifetime</h3><p>Unlimited re-downloads from your dashboard. Buy once, keep forever.</p></article>
-        <article class="card reveal"><div class="top"><span class="u">04</span><span>Billing</span></div><h3>No subscription</h3><p>One-time purchase from $1. Instant delivery after secure checkout.</p></article>
+      <div class="sheet">
+        <div class="item reveal"><span class="mono"><b>01</b>License</span><h3 class="h3">Royalty-free</h3><p>Use in commercial projects forever. No attribution, no recurring fees.</p></div>
+        <div class="item reveal"><span class="mono"><b>02</b>Format</span><h3 class="h3">Standard FBX</h3><p>Industry-standard files that drop into every major engine and DCC tool.</p></div>
+        <div class="item reveal"><span class="mono"><b>03</b>Access</span><h3 class="h3">Lifetime</h3><p>Unlimited re-downloads from your dashboard. Buy once, keep forever.</p></div>
+        <div class="item reveal"><span class="mono"><b>04</b>Billing</span><h3 class="h3">No subscription</h3><p>One-time purchase from $1. Instant delivery after secure checkout.</p></div>
       </div>
     </div>
   </section>
@@ -386,12 +268,12 @@
   <div class="wrap">
     <div class="foot-grid">
       <div class="about">
-        <a class="brand" href="#top"><span class="dot" aria-hidden="true"></span> Mocap<span class="accent">Work</span></a>
+        <a class="brand" href="#top"><span class="mark" aria-hidden="true"></span><span>Mocap<span class="accent">Work</span></span></a>
         <p>Studio-captured motion capture for games, film, and virtual production. Royalty-free, instant download. Launching soon.</p>
       </div>
-      <div class="foot-col"><h5>Product</h5><a href="#waitlist">Waitlist</a><a href="#pipeline">The library</a><a href="#custom">Custom capture</a><a href="#included">What's included</a></div>
-      <div class="foot-col"><h5>Company</h5><a href="#custom">Contact</a><a href="#waitlist">Early access</a></div>
-      <div class="foot-col"><h5>Formats</h5><a href="#pipeline">Unreal Engine</a><a href="#pipeline">Unity</a><a href="#pipeline">Blender</a><a href="#pipeline">Maya</a></div>
+      <div class="foot-col"><h5>Product</h5><a href="#waitlist">Waitlist</a><a href="#library">The library</a><a href="preview/">Live preview</a><a href="#included">What's included</a></div>
+      <div class="foot-col"><h5>Company</h5><a href="#custom">Custom capture</a><a href="#custom">Contact</a><a href="#waitlist">Early access</a></div>
+      <div class="foot-col"><h5>Formats</h5><a href="#library">Unreal Engine</a><a href="#library">Unity</a><a href="#library">Blender</a><a href="#library">Maya</a></div>
     </div>
     <div class="foot-bot">
       <span class="mono">Studio-captured · Royalty-free · Est. 2024</span>
@@ -406,7 +288,7 @@
     var open=menu.classList.toggle('open');
     toggle.setAttribute('aria-expanded',open);
   });
-  menu.addEventListener('click',function(e){if(e.target.tagName==='A')menu.classList.remove('open');});
+  menu.addEventListener('click',function(e){if(e.target.closest('a'))menu.classList.remove('open');});
 
   var reduce=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   if('IntersectionObserver' in window && !reduce){
@@ -417,33 +299,8 @@
   }else{
     document.querySelectorAll('.reveal').forEach(function(el){el.classList.add('in');});
   }
-
-  // AJAX form submit (Formspree-compatible). Falls back to a normal POST if fetch is unavailable.
-  function wireForm(formId, msgId, okText){
-    var form=document.getElementById(formId), msg=document.getElementById(msgId);
-    if(!form||!msg) return;
-    form.addEventListener('submit',function(e){
-      if(form.action.indexOf('YOUR_FORM_ID')!==-1){
-        e.preventDefault();
-        msg.className='form-msg err';
-        msg.textContent='Form endpoint not configured yet.';
-        return;
-      }
-      if(!window.fetch) return; // allow native POST
-      e.preventDefault();
-      var btn=form.querySelector('button[type=submit]'); if(btn) btn.disabled=true;
-      msg.className='form-msg'; msg.textContent='Sending…';
-      fetch(form.action,{method:'POST',body:new FormData(form),headers:{'Accept':'application/json'}})
-        .then(function(r){
-          if(r.ok){ form.reset(); msg.className='form-msg ok'; msg.textContent=okText; }
-          else { msg.className='form-msg err'; msg.textContent='Something went wrong — please try again.'; }
-        })
-        .catch(function(){ msg.className='form-msg err'; msg.textContent='Network error — please try again.'; })
-        .then(function(){ if(btn) btn.disabled=false; });
-    });
-  }
-  wireForm('waitlist-form','waitlist-msg','You’re on the list — we’ll email you at launch.');
-  wireForm('custom-form','custom-msg','Request received — we’ll be in touch shortly.');
 </script>
+<script type="module" src="assets/forms.js"></script>
+<script type="module" src="preview/hero.js"></script>
 </body>
 </html>

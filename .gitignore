@@ -11,3 +11,6 @@ Thumbs.db
 !.env.example
 node_modules/
 .next/
+
+# local test files (customer-style takes); never part of the site
+testdata/

@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="robots" content="noindex" />
+<title>Live Preview · MocapWork</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.min.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+} }
+</script>
+<style>
+  :root{
+    /* the same tokens as assets/site.css; this page is an app, so it keeps its own compact layout */
+    --ink:#0B0B0B; --surface:#111111; --surface-2:#171717; --line:#232323; --line-2:#383838;
+    --text:#F5F5F4; --text-2:#A8A8AD; --text-3:#6F6F74;
+    --accent:#A3E635; --accent-deep:#4D7C0F; --bad:#F59E0B;
+    --display:'Archivo',system-ui,sans-serif;
+    --body:'Inter',system-ui,sans-serif;
+    --mono:'JetBrains Mono',ui-monospace,monospace;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;border-radius:0}
+  html,body{height:100%}
+  body{background:var(--ink);color:var(--text);font-family:var(--body);font-size:14px;line-height:1.5;-webkit-font-smoothing:antialiased;display:flex;flex-direction:column}
+  button,select{font:inherit;color:inherit}
+  .mono{font-family:var(--mono);font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--text-3)}
+
+  a{color:inherit;text-decoration:none}
+  a:focus-visible,button:focus-visible,select:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+  header{display:flex;align-items:center;gap:16px;padding:0 18px;height:56px;border-bottom:1px solid var(--line);flex:none}
+  .brand{display:flex;align-items:center;gap:10px;font-family:var(--display);font-weight:800;font-stretch:112%;letter-spacing:-.02em;font-size:18px;line-height:1}
+  .brand .mark{width:22px;height:22px;background:var(--accent);display:grid;place-items:center}
+  .brand .mark::after{content:"";width:9px;height:9px;background:var(--ink)}
+  .brand b{color:var(--accent);font-weight:800}
+  header .sep{width:1px;height:18px;background:var(--line-2)}
+  header .tag{font-family:var(--mono);font-size:9px;letter-spacing:.14em;text-transform:uppercase;color:var(--accent);border:1px solid var(--accent-deep);padding:3px 7px}
+  header .right{margin-left:auto;display:flex;align-items:center;gap:14px}
+  header .back{font-size:13px;font-weight:500;color:var(--text-2)}
+  header .back:hover{color:var(--text)}
+  header .cta{font-family:var(--mono);font-size:10px;font-weight:500;letter-spacing:.13em;text-transform:uppercase;background:var(--accent);color:var(--ink);padding:10px 14px}
+  header .cta:hover{background:#B9F25A}
+
+  main{flex:1;min-height:0;display:grid;grid-template-columns:250px minmax(0,1fr) 330px}
+  aside{display:flex;flex-direction:column;min-height:0;background:var(--surface)}
+  aside.left{border-right:1px solid var(--line)}
+  aside.right{border-left:1px solid var(--line);overflow-y:auto}
+  .head{padding:14px 16px 10px;display:flex;justify-content:space-between;align-items:baseline}
+  .note{padding:12px 16px;border-top:1px solid var(--line);color:var(--text-3);font-size:12px}
+
+  #motions{flex:1;overflow-y:auto;border-top:1px solid var(--line)}
+  .motion{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--line);border-left:3px solid transparent;padding:11px 16px 11px 13px;cursor:pointer;color:var(--text-2)}
+  .motion:hover{background:var(--surface-2);color:var(--text)}
+  .motion.on{border-left-color:var(--accent);background:var(--surface-2);color:var(--text)}
+  .motion .len{font-family:var(--mono);font-size:10px;color:var(--text-3)}
+
+  .center{display:flex;flex-direction:column;min-width:0;min-height:0}
+  #stage{flex:1;min-height:0;position:relative;overflow:hidden;cursor:grab}
+  #stage:active{cursor:grabbing}
+  #selftest{position:absolute;inset:12px;overflow:auto;background:rgba(11,11,11,.94);border:1px solid var(--line-2);padding:14px;font-family:var(--mono);font-size:11px;color:var(--text-2);white-space:pre-wrap;z-index:5}
+  .hintbar{position:absolute;left:14px;bottom:12px;pointer-events:none}
+
+  .transport{flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;padding:8px 14px 12px;border-top:1px solid var(--line);background:var(--surface)}
+  .transport .spacer{flex:1}
+  .btn{font-family:var(--mono);font-size:10px;letter-spacing:.12em;text-transform:uppercase;background:var(--ink);border:1px solid var(--line-2);color:var(--text-2);padding:8px 12px;cursor:pointer;white-space:nowrap}
+  .btn:hover{border-color:var(--text-3);color:var(--text)}
+  .btn.on{border-color:var(--accent);color:var(--accent)}
+  .btn.solid{background:var(--accent);border-color:var(--accent);color:#0B0B0B;font-weight:500}
+  .btn.solid:hover{background:#B9F25A}
+  #play{min-width:68px}
+  .group{display:flex}
+  .group .btn+.btn{border-left:0}
+  .group .btn.on+.btn{border-left:0}
+  #scrub{flex:1 1 100%;height:32px;position:relative;cursor:pointer;touch-action:none}
+  #scrub .track{position:absolute;left:0;right:0;top:13px;height:6px;background:var(--line);border:1px solid var(--line-2)}
+  #fill{height:100%;background:var(--accent-deep)}
+  #handle{position:absolute;top:5px;width:10px;height:22px;margin-left:-5px;background:var(--accent)}
+  #scrub:hover #handle,#scrub.drag #handle{background:#fff}
+  #clock{font-family:var(--mono);font-size:11px;color:var(--text-2);white-space:nowrap}
+
+  #drop{margin:0 16px;border:1px dashed var(--line-2);padding:20px 16px;text-align:center;background:var(--ink)}
+  #drop.over{border-color:var(--accent);background:#10140a}
+  #drop p{color:var(--text-2);font-size:13px;margin-bottom:12px}
+  .private{padding:10px 16px 0;color:var(--text-3);font-size:12px}
+  .current{padding:14px 16px 0;display:flex;justify-content:space-between;align-items:center;gap:10px}
+  #charname{font-family:var(--display);font-weight:700;font-stretch:108%;font-size:17px;letter-spacing:-.01em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  #status{padding:6px 16px 14px;color:var(--text-2);font-size:12px}
+  #status.bad{color:var(--bad)}
+  details{border-top:1px solid var(--line)}
+  summary{list-style:none;cursor:pointer;padding:12px 16px;display:flex;justify-content:space-between}
+  summary::-webkit-details-marker{display:none}
+  summary::after{content:'+';font-family:var(--mono);color:var(--text-3)}
+  details[open] summary::after{content:'−'}
+  .maphelp{padding:0 16px 10px;color:var(--text-3);font-size:12px}
+  .maprow{display:grid;grid-template-columns:110px minmax(0,1fr);align-items:center;gap:8px;padding:3px 16px;font-size:12px;color:var(--text-2)}
+  .maprow select{width:100%;background:var(--ink);border:1px solid var(--line);padding:5px 6px;font-size:12px;color:var(--text)}
+  .maprow select.empty{color:var(--text-3)}
+  .maprow select:focus{outline:1px solid var(--accent);outline-offset:-1px}
+  #mapping,#fingermap{padding-bottom:14px}
+
+  @media (max-width:980px){
+    body{height:auto}
+    main{display:flex;flex-direction:column}
+    .center{order:-1}
+    #stage{flex:none;height:58vh}
+    aside.left,aside.right{border:0;border-top:1px solid var(--line)}
+    #motions{max-height:240px}
+  }
+  header .tag,header .cta,header .back{white-space:nowrap}
+  @media (max-width:560px){
+    header .back,header .sep,header .lbl,header .tag{display:none}
+  }
+</style>
+</head>
+<body>
+<header>
+  <a class="brand" href="../"><span class="mark" aria-hidden="true"></span><span>Mocap<b>Work</b></span></a>
+  <span class="sep"></span>
+  <span class="mono lbl">Live preview</span>
+  <span class="tag">Test build</span>
+  <div class="right">
+    <a class="back" href="../">Home</a>
+    <a class="cta" href="../#waitlist">Join the waitlist</a>
+  </div>
+</header>
+
+<main>
+  <aside class="left">
+    <div class="head"><span class="mono">Animations</span></div>
+    <div id="motions"></div>
+    <p class="note">Previews play at reduced quality: 20 frames a second and coarser detail. The file you buy is the full studio take.</p>
+  </aside>
+
+  <section class="center">
+    <div id="stage">
+      <pre id="selftest" hidden></pre>
+      <span class="hintbar mono">Drag to look around · scroll to zoom</span>
+    </div>
+    <div class="transport">
+      <div id="scrub" role="slider" aria-label="Position in the animation"><div class="track"><div id="fill"></div></div><div id="handle"></div></div>
+      <button class="btn on" id="play" type="button">Pause</button>
+      <span id="clock">00:00.0 / 00:00.0</span>
+      <span class="spacer"></span>
+      <div class="group">
+        <button class="btn" type="button" data-speed="0.5">½×</button>
+        <button class="btn on" type="button" data-speed="1">1×</button>
+        <button class="btn" type="button" data-speed="2">2×</button>
+      </div>
+      <button class="btn on" id="loop" type="button" title="Start again when the animation ends">Loop</button>
+      <button class="btn" id="inplace" type="button" title="Keep the character on the spot">In place</button>
+      <button class="btn" id="bones" type="button" title="Draw the skeleton over the character">Bones</button>
+    </div>
+  </section>
+
+  <aside class="right">
+    <div class="head"><span class="mono">Your character</span></div>
+    <div id="drop">
+      <p>Drop a character here to see the animations on it.</p>
+      <button class="btn solid" id="choose" type="button">Choose a file</button>
+      <input id="file" type="file" accept=".fbx,.glb,.gltf,.vrm,.bin,.png,.jpg,.jpeg" multiple hidden />
+    </div>
+    <p class="private">FBX, GLB, glTF or VRM, rigged as a humanoid. The file is opened in your browser and is not uploaded.</p>
+    <div class="current">
+      <span id="charname">Mannequin</span>
+      <button class="btn" id="standin" type="button" hidden>Use mannequin</button>
+    </div>
+    <p id="status">Loading…</p>
+    <details>
+      <summary><span class="mono">Bone matching</span></summary>
+      <p class="maphelp">Bones are matched by name. If a limb moves wrongly, pick the right bone here.</p>
+      <div id="mapping"></div>
+      <details class="inner">
+        <summary><span class="mono">Fingers</span></summary>
+        <div id="fingermap"></div>
+      </details>
+    </details>
+  </aside>
+</main>
+
+<script type="module" src="./app.js"></script>
+</body>
+</html>

@@ -1,0 +1,54 @@
+-- MocapWork site forms: where the waitlist and custom-capture forms save.
+--
+-- Run this once, whole, in the Supabase SQL editor, after cleaning_service.sql
+-- (it uses that file's staff list). It is safe to run again.
+--
+-- Visitors can only add a row. They cannot read, change or remove anything,
+-- including what they just sent. Only people on the staff list can see what
+-- has come in.
+
+-- ------------------------------------------------------------- waitlist ---
+create table if not exists public.waitlist_signups (
+  id         uuid primary key default gen_random_uuid(),
+  created_at timestamptz not null default now(),
+  email      text not null check (char_length(email) between 5 and 254 and email ~ '^[^@[:space:]]+@[^@[:space:]]+[.][^@[:space:]]+$'),
+  source     text not null default '' check (char_length(source) <= 60)
+);
+create unique index if not exists waitlist_signups_email on public.waitlist_signups (lower(email));
+alter table public.waitlist_signups enable row level security;
+
+drop policy if exists "anyone can join the waitlist" on public.waitlist_signups;
+create policy "anyone can join the waitlist" on public.waitlist_signups
+  for insert to anon, authenticated with check (true);
+drop policy if exists "staff read the waitlist" on public.waitlist_signups;
+create policy "staff read the waitlist" on public.waitlist_signups
+  for select to authenticated using (public.is_staff());
+drop policy if exists "staff remove waitlist entries" on public.waitlist_signups;
+create policy "staff remove waitlist entries" on public.waitlist_signups
+  for delete to authenticated using (public.is_staff());
+
+-- ------------------------------------------------------ custom requests ---
+create table if not exists public.custom_requests (
+  id           uuid primary key default gen_random_uuid(),
+  created_at   timestamptz not null default now(),
+  name         text not null check (char_length(name) between 1 and 120),
+  email        text not null check (char_length(email) between 5 and 254 and email ~ '^[^@[:space:]]+@[^@[:space:]]+[.][^@[:space:]]+$'),
+  project_type text not null default '' check (char_length(project_type) <= 60),
+  budget_range text not null default '' check (char_length(budget_range) <= 60),
+  details      text not null default '' check (char_length(details) <= 5000),
+  handled_at   timestamptz
+);
+alter table public.custom_requests enable row level security;
+
+drop policy if exists "anyone can send a request" on public.custom_requests;
+create policy "anyone can send a request" on public.custom_requests
+  for insert to anon, authenticated with check (handled_at is null);
+drop policy if exists "staff read requests" on public.custom_requests;
+create policy "staff read requests" on public.custom_requests
+  for select to authenticated using (public.is_staff());
+drop policy if exists "staff change requests" on public.custom_requests;
+create policy "staff change requests" on public.custom_requests
+  for update to authenticated using (public.is_staff()) with check (public.is_staff());
+drop policy if exists "staff remove requests" on public.custom_requests;
+create policy "staff remove requests" on public.custom_requests
+  for delete to authenticated using (public.is_staff());

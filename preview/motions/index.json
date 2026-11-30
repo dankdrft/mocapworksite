@@ -1,0 +1,37 @@
+[
+ {
+  "id": "artlook01",
+  "name": "artlook01",
+  "file": "artlook01.json",
+  "duration": 41.5,
+  "title": "Gallery browse"
+ },
+ {
+  "id": "dance01",
+  "name": "dance01",
+  "file": "dance01.json",
+  "duration": 27.75,
+  "title": "Freestyle dance"
+ },
+ {
+  "id": "fistpump01",
+  "name": "fistpump01",
+  "file": "fistpump01.json",
+  "duration": 53.45,
+  "title": "Fist pump"
+ },
+ {
+  "id": "secidle01",
+  "name": "secidle01",
+  "file": "secidle01.json",
+  "duration": 31.65,
+  "title": "Guard idle"
+ },
+ {
+  "id": "secwalk02",
+  "name": "secwalk02",
+  "file": "secwalk02.json",
+  "duration": 46.45,
+  "title": "Guard patrol walk"
+ }
+]
