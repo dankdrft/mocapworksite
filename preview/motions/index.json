@@ -566,7 +566,7 @@
   "duration": 56.25,
   "pair": "mocaplist1126",
   "part": "A",
-  "title": "Movement 1 01 \u00b7 A"
+  "title": "Movement 01 \u00b7 A"
  },
  {
   "id": "MocapList01b",
@@ -575,7 +575,7 @@
   "duration": 56.25,
   "pair": "mocaplist1126",
   "part": "B",
-  "title": "Movement 1 01 \u00b7 B"
+  "title": "Movement 01 \u00b7 B"
  },
  {
   "id": "MocapList02a",
@@ -584,7 +584,7 @@
   "duration": 37.25,
   "pair": "mocaplist746",
   "part": "A",
-  "title": "Movement 1 02 \u00b7 A"
+  "title": "Movement 02 \u00b7 A"
  },
  {
   "id": "MocapList02b",
@@ -593,7 +593,7 @@
   "duration": 37.25,
   "pair": "mocaplist746",
   "part": "B",
-  "title": "Movement 1 02 \u00b7 B"
+  "title": "Movement 02 \u00b7 B"
  },
  {
   "id": "MocapList03a",
@@ -602,7 +602,7 @@
   "duration": 29.55,
   "pair": "mocaplist592",
   "part": "A",
-  "title": "Movement 1 03 \u00b7 A"
+  "title": "Movement 03 \u00b7 A"
  },
  {
   "id": "MocapList03b",
@@ -611,7 +611,7 @@
   "duration": 29.55,
   "pair": "mocaplist592",
   "part": "B",
-  "title": "Movement 1 03 \u00b7 B"
+  "title": "Movement 03 \u00b7 B"
  },
  {
   "id": "MocapList04a",
@@ -620,7 +620,7 @@
   "duration": 40.5,
   "pair": "mocaplist811",
   "part": "A",
-  "title": "Movement 1 04 \u00b7 A"
+  "title": "Movement 04 \u00b7 A"
  },
  {
   "id": "MocapList04b",
@@ -629,7 +629,7 @@
   "duration": 40.5,
   "pair": "mocaplist811",
   "part": "B",
-  "title": "Movement 1 04 \u00b7 B"
+  "title": "Movement 04 \u00b7 B"
  },
  {
   "id": "party01",
