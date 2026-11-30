@@ -73,6 +73,16 @@ export const CHILD = {
   leftUpperLeg: 'leftLowerLeg', leftLowerLeg: 'leftFoot',
   rightUpperLeg: 'rightLowerLeg', rightLowerLeg: 'rightFoot',
 };
+// The hand points at its middle knuckle, each finger segment at the next one.
+for (const side of ['left', 'right']) {
+  CHILD[`${side}Hand`] = `${side}Middle1`;
+  for (const finger of Object.keys(FINGERS)) {
+    CHILD[`${side}${finger}1`] = `${side}${finger}2`;
+    CHILD[`${side}${finger}2`] = `${side}${finger}3`;
+  }
+}
+/** The last segment of a finger: it points at whatever bone the rig puts at the tip. */
+const TIPPED = new Set(FINGER_JOINTS.filter((j) => j.endsWith('3')));
 // A hand and its fingers are straightened along with their forearm, so an
 // A-pose character's hands do not stay angled down once its arms are level.
 const FOLLOW = { leftHand: 'leftLowerArm', rightHand: 'rightLowerArm' };
@@ -90,13 +100,16 @@ function int16(b64) {
 
 export function decodeMotion(json) {
   if (!json || json.format !== 'mocapwork-preview') throw new Error('Not a MocapWork preview file.');
-  if (json.version !== 3) throw new Error('This preview file is from an older exporter. Export it again.');
+  if (json.version !== 4) throw new Error('This preview file is from an older exporter. Export it again.');
   // a file lists the joints it carries; one made before fingers were added still plays
   const names = json.joints || BODY;
   const col = JOINTS.map((j) => names.indexOf(j));
   return {
     name: json.name, fps: json.fps, frames: json.frames, duration: json.duration,
     width: names.length, col,
+    // where each segment points in the neutral pose, straight from the skeleton
+    // the motion was captured on, so every character is matched to the same hand
+    rest: Object.fromEntries(JOINTS.map((j, k) => [j, col[k] >= 0 && json.rest ? json.rest[col[k]] : null]).filter((e) => e[1])),
     present: JOINTS.map((j, k) => col[k] >= 0 && (!json.present || !!json.present[col[k]])),
     posScale: json.posScale, rot: int16(json.rot), pos: int16(json.pos),
   };
@@ -612,16 +625,34 @@ export class Retargeter {
   }
 
   /** Record how each matched bone is turned in the neutral pose, and the sizes the path is scaled by. */
+  /**
+   * Point this character's limbs and fingers the way the motion's own skeleton
+   * does in its neutral pose. Called when a motion is set; without it only the
+   * limbs are matched and each character keeps its own hand shape.
+   */
+  setReference(rest) {
+    this.restDirs = rest || null;
+    this.reset();
+    this.group.updateMatrixWorld(true);
+    this._measure();
+  }
+
   _measure() {
     const m = this.map;
     const swing = {};
     const rest = {};
+    const want = (j) => (this.restDirs && this.restDirs[j]) || ALIGN[j] || null;
+    // the bone a segment points at: its next joint, or for a fingertip
+    // whatever leaf the rig leaves there
+    const childOf = (j) => (CHILD[j] && m[CHILD[j]]) || (TIPPED.has(j) ? m[j].children.find((c) => c.isBone) : null);
     for (const j of JOINTS) {
       if (!m[j]) continue;
       rest[j] = worldQuat(m[j]);
-      if (ALIGN[j] && m[CHILD[j]]) {
-        _v1.copy(worldPos(m[CHILD[j]])).sub(worldPos(m[j]));
-        if (_v1.lengthSq() > 1e-12) swing[j] = align(_v1, _v2.fromArray(ALIGN[j]));
+      const a = want(j);
+      const c = a && childOf(j);
+      if (c) {
+        _v1.copy(worldPos(c)).sub(worldPos(m[j]));
+        if (_v1.lengthSq() > 1e-12) swing[j] = align(_v1, _v2.fromArray(a));
       }
     }
     const neutral = {};

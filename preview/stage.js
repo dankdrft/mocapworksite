@@ -191,6 +191,7 @@ export class Stage {
       if (o.isLight || o.isCamera) o.visible = false;
     });
     this.hasMeshes = meshes > 0;
+    if (this.player.motion) retargeter.setReference(this.player.motion.rest);
     this.scene.add(retargeter.group);
     this.lines.setMap(retargeter.map);
     this._applyBones();
@@ -204,7 +205,10 @@ export class Stage {
 
   _applyBones() { this.lines.visible = this._bonesWanted || this.hasMeshes === false; }
 
-  setMotion(motion) { this.player.setMotion(motion, 0); }
+  setMotion(motion) {
+    if (this.retargeter) this.retargeter.setReference(motion.rest);
+    this.player.setMotion(motion, 0);
+  }
 
   /** Put the camera's aim straight on the character (after loading one, or a big jump). */
   snapCamera() {
