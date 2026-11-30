@@ -14,3 +14,7 @@ node_modules/
 
 # local test files (customer-style takes); never part of the site
 testdata/
+
+# not for sale: the Art Frame Cut takes must not reach the site, even if an
+# export drops them back into the motions folder
+preview/motions/artcut*.json

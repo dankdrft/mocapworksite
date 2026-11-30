@@ -18,27 +18,6 @@
   "title": "Art chat \u00b7 B"
  },
  {
-  "id": "artcut01",
-  "name": "artcut01",
-  "file": "artcut01.json",
-  "duration": 14.05,
-  "title": "Art chat 2 01"
- },
- {
-  "id": "artcut02",
-  "name": "artcut02",
-  "file": "artcut02.json",
-  "duration": 53.65,
-  "title": "Art chat 2 02"
- },
- {
-  "id": "artcut03",
-  "name": "artcut03",
-  "file": "artcut03.json",
-  "duration": 38.5,
-  "title": "Art chat 2 03"
- },
- {
   "id": "arteval01",
   "name": "arteval01",
   "file": "arteval01.json",
