@@ -260,7 +260,11 @@ export class Stage {
       const dx = theirs.x - mine.x, dz = theirs.z - mine.z;
       // into the frame of the one we are watching: it faces +z, its right is +x
       p.truth.set((s * dz - c * dx) * leg, 0, (s * dx + c * dz) * leg);
-      p.stand.rotation.y = theirs.yaw - mine.yaw;
+      // minus, not plus: the stance yaw is measured anticlockwise on the stage
+      // ground and three.js turns the other way about y. With both performers
+      // facing nearly the same way the sign makes no visible difference, which
+      // is how it survived being checked against a take where they did.
+      p.stand.rotation.y = mine.yaw - theirs.yaw;
     }
     this.setSpread(this.spread);
   }
