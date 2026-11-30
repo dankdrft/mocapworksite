@@ -106,9 +106,31 @@ function int16(b64) {
   return new Int16Array(u8.buffer);
 }
 
+/**
+ * Preview formats this engine can read, oldest first; the last is what the
+ * exporter writes today. Keeping the older ones readable matters: a browser
+ * holding yesterday's files and today's script should play them, not refuse.
+ * Drop a version from here only when a file of it can no longer be understood.
+ */
+export const READS = [4, 5];
+
 export function decodeMotion(json) {
   if (!json || json.format !== 'mocapwork-preview') throw new Error('Not a MocapWork preview file.');
-  if (json.version !== 5) throw new Error('This preview file is from an older exporter. Export it again.');
+  if (!READS.includes(json.version)) {
+    // Which way round it is matters. A file older than this engine is a file
+    // that wants exporting again. A file NEWER than this engine means the page
+    // is running stale code: the site has been rebuilt and the browser is
+    // still holding the script it had, which is a thing that happens to every
+    // visitor for a few minutes after a release and is not their problem to
+    // solve. The caller is told which, and can go and get the new code.
+    const newest = READS[READS.length - 1];
+    const stale = json.version > newest;
+    const e = new Error(stale
+      ? 'This page is running an old copy of the viewer. Refreshing will fix it.'
+      : 'This preview file is from an older exporter. Export it again.');
+    e.staleCode = stale;
+    throw e;
+  }
   // a file lists the joints it carries; one made before fingers were added still plays
   const names = json.joints || BODY;
   const col = JOINTS.map((j) => names.indexOf(j));
@@ -122,12 +144,14 @@ export function decodeMotion(json) {
     posScale: json.posScale, rot: int16(json.rot), pos: int16(json.pos),
     // where this performer stood and which way they faced on the stage, which
     // is what lets the other half of a recording be put beside them
-    stance: json.stance || null,
+    stance: json.stance || null,          // version 4 files carry none; the pair then stands aside
   };
 }
 
 export async function loadMotion(url) {
-  const res = await fetch(url);
+  // asked for afresh, like the list: the host caches these for ten minutes and
+  // a file half a release behind its script is what causes the trouble above
+  const res = await fetch(url, { cache: 'no-cache' });
   if (!res.ok) throw new Error(`Could not load ${url} (${res.status}).`);
   return decodeMotion(await res.json());
 }

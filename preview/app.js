@@ -19,6 +19,26 @@ let inPlace = false;
 // ---------------------------------------------------------------------------
 // animations
 // ---------------------------------------------------------------------------
+/**
+ * The page is running a script older than the files it is being served, which
+ * happens for a few minutes after a release while a browser still holds the
+ * old one. Fetch the page again under a URL it cannot have cached, which pulls
+ * the current script with it. Once only: if the fresh copy says the same thing
+ * the fault is not the cache, and the visitor should see the message instead
+ * of a page that reloads for ever.
+ */
+function refreshStaleCode() {
+  const KEY = 'mocapwork-refreshed';
+  try {
+    if (sessionStorage.getItem(KEY)) return false;
+    sessionStorage.setItem(KEY, '1');
+  } catch { return false; }            // private window: let the message show
+  const url = new URL(location.href);
+  url.searchParams.set('fresh', Date.now().toString(36));
+  location.replace(url.toString());
+  return true;
+}
+
 async function getMotion(entry) {
   if (!motions.has(entry.id)) motions.set(entry.id, await loadMotion(new URL(`./motions/${entry.file}`, import.meta.url)));
   return motions.get(entry.id);
@@ -33,6 +53,9 @@ async function choose(id) {
     const m = await getMotion(entry);
     if (currentId !== id) return;                     // another was picked while this one loaded
     stage.setMotion(m);
+    // something played, so whatever was stale no longer is: arm the refresh
+    // again in case the site is released a second time while this tab is open
+    try { sessionStorage.removeItem('mocapwork-refreshed'); } catch { /* fine */ }
     player.playing = true;
     // Two takes of one recording: the button only means something here, and
     // starts off, because one performer is what most people came to look at.
@@ -43,6 +66,7 @@ async function choose(id) {
     paintGap();
     paintTransport();
   } catch (e) {
+    if (e.staleCode && refreshStaleCode()) return;
     say(e.message, true);
   }
 }
