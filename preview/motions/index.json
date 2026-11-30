@@ -1,37 +1,776 @@
 [
  {
+  "id": "artchat01",
+  "name": "artchat01",
+  "file": "artchat01.json",
+  "duration": 38.7,
+  "pair": "artchat775",
+  "part": "A",
+  "title": "Art chat \u00b7 A"
+ },
+ {
+  "id": "artchat02",
+  "name": "artchat02",
+  "file": "artchat02.json",
+  "duration": 38.7,
+  "pair": "artchat775",
+  "part": "B",
+  "title": "Art chat \u00b7 B"
+ },
+ {
+  "id": "artcut01",
+  "name": "artcut01",
+  "file": "artcut01.json",
+  "duration": 14.05,
+  "title": "Art chat 2 01"
+ },
+ {
+  "id": "artcut02",
+  "name": "artcut02",
+  "file": "artcut02.json",
+  "duration": 53.65,
+  "title": "Art chat 2 02"
+ },
+ {
+  "id": "artcut03",
+  "name": "artcut03",
+  "file": "artcut03.json",
+  "duration": 38.5,
+  "title": "Art chat 2 03"
+ },
+ {
+  "id": "arteval01",
+  "name": "arteval01",
+  "file": "arteval01.json",
+  "duration": 37.5,
+  "pair": "arteval751",
+  "part": "A",
+  "title": "Art eval \u00b7 A"
+ },
+ {
+  "id": "arteval02",
+  "name": "arteval02",
+  "file": "arteval02.json",
+  "duration": 37.5,
+  "pair": "arteval751",
+  "part": "B",
+  "title": "Art eval \u00b7 B"
+ },
+ {
+  "id": "artevaltog01",
+  "name": "artevaltog01",
+  "file": "artevaltog01.json",
+  "duration": 44.65,
+  "pair": "artevaltog894",
+  "part": "A",
+  "title": "Art eval pair \u00b7 A"
+ },
+ {
+  "id": "artevaltog02",
+  "name": "artevaltog02",
+  "file": "artevaltog02.json",
+  "duration": 44.65,
+  "pair": "artevaltog894",
+  "part": "B",
+  "title": "Art eval pair \u00b7 B"
+ },
+ {
+  "id": "artexplo01",
+  "name": "artexplo01",
+  "file": "artexplo01.json",
+  "duration": 46.25,
+  "pair": "artexplo926",
+  "part": "A",
+  "title": "Art floor explore \u00b7 A"
+ },
+ {
+  "id": "artexplo02",
+  "name": "artexplo02",
+  "file": "artexplo02.json",
+  "duration": 46.25,
+  "pair": "artexplo926",
+  "part": "B",
+  "title": "Art floor explore \u00b7 B"
+ },
+ {
+  "id": "ArtGalleryMonday02a",
+  "name": "ArtGalleryMonday02a",
+  "file": "ArtGalleryMonday02a.json",
+  "duration": 92.4,
+  "pair": "artgallerymonday1849",
+  "part": "A",
+  "title": "Art gallery visit 02 \u00b7 A"
+ },
+ {
+  "id": "ArtGalleryMonday02b",
+  "name": "ArtGalleryMonday02b",
+  "file": "ArtGalleryMonday02b.json",
+  "duration": 92.4,
+  "pair": "artgallerymonday1849",
+  "part": "B",
+  "title": "Art gallery visit 02 \u00b7 B"
+ },
+ {
+  "id": "ArtGalleryMonday03a",
+  "name": "ArtGalleryMonday03a",
+  "file": "ArtGalleryMonday03a.json",
+  "duration": 22.35,
+  "pair": "artgallerymonday448",
+  "part": "A",
+  "title": "Art gallery visit 03 \u00b7 A"
+ },
+ {
+  "id": "ArtGalleryMonday03b",
+  "name": "ArtGalleryMonday03b",
+  "file": "ArtGalleryMonday03b.json",
+  "duration": 22.35,
+  "pair": "artgallerymonday448",
+  "part": "B",
+  "title": "Art gallery visit 03 \u00b7 B"
+ },
+ {
+  "id": "ArtGalleryMonday04a",
+  "name": "ArtGalleryMonday04a",
+  "file": "ArtGalleryMonday04a.json",
+  "duration": 26.95,
+  "pair": "artgallerymonday540",
+  "part": "A",
+  "title": "Art gallery visit 04 \u00b7 A"
+ },
+ {
+  "id": "ArtGalleryMonday04b",
+  "name": "ArtGalleryMonday04b",
+  "file": "ArtGalleryMonday04b.json",
+  "duration": 26.95,
+  "pair": "artgallerymonday540",
+  "part": "B",
+  "title": "Art gallery visit 04 \u00b7 B"
+ },
+ {
+  "id": "ArtGalleryMonday05a",
+  "name": "ArtGalleryMonday05a",
+  "file": "ArtGalleryMonday05a.json",
+  "duration": 54.85,
+  "pair": "artgallerymonday1098",
+  "part": "A",
+  "title": "Art gallery visit 05 \u00b7 A"
+ },
+ {
+  "id": "ArtGalleryMonday05b",
+  "name": "ArtGalleryMonday05b",
+  "file": "ArtGalleryMonday05b.json",
+  "duration": 54.85,
+  "pair": "artgallerymonday1098",
+  "part": "B",
+  "title": "Art gallery visit 05 \u00b7 B"
+ },
+ {
+  "id": "ArtGalleryMonday06a",
+  "name": "ArtGalleryMonday06a",
+  "file": "ArtGalleryMonday06a.json",
+  "duration": 15.5,
+  "pair": "artgallerymonday311",
+  "part": "A",
+  "title": "Art gallery visit 06 \u00b7 A"
+ },
+ {
+  "id": "ArtGalleryMonday06b",
+  "name": "ArtGalleryMonday06b",
+  "file": "ArtGalleryMonday06b.json",
+  "duration": 15.5,
+  "pair": "artgallerymonday311",
+  "part": "B",
+  "title": "Art gallery visit 06 \u00b7 B"
+ },
+ {
+  "id": "ArtGalleryMonday07a",
+  "name": "ArtGalleryMonday07a",
+  "file": "ArtGalleryMonday07a.json",
+  "duration": 58.35,
+  "pair": "artgallerymonday1168",
+  "part": "A",
+  "title": "Art gallery visit 07 \u00b7 A"
+ },
+ {
+  "id": "ArtGalleryMonday07b",
+  "name": "ArtGalleryMonday07b",
+  "file": "ArtGalleryMonday07b.json",
+  "duration": 58.35,
+  "pair": "artgallerymonday1168",
+  "part": "B",
+  "title": "Art gallery visit 07 \u00b7 B"
+ },
+ {
+  "id": "ArtGalleryMonday08a",
+  "name": "ArtGalleryMonday08a",
+  "file": "ArtGalleryMonday08a.json",
+  "duration": 47.45,
+  "pair": "artgallerymonday950",
+  "part": "A",
+  "title": "Art gallery visit 08 \u00b7 A"
+ },
+ {
+  "id": "ArtGalleryMonday08b",
+  "name": "ArtGalleryMonday08b",
+  "file": "ArtGalleryMonday08b.json",
+  "duration": 47.45,
+  "pair": "artgallerymonday950",
+  "part": "B",
+  "title": "Art gallery visit 08 \u00b7 B"
+ },
+ {
+  "id": "ArtGalleryMonday09a",
+  "name": "ArtGalleryMonday09a",
+  "file": "ArtGalleryMonday09a.json",
+  "duration": 16.55,
+  "pair": "artgallerymonday332",
+  "part": "A",
+  "title": "Art gallery visit 09 \u00b7 A"
+ },
+ {
+  "id": "ArtGalleryMonday09b",
+  "name": "ArtGalleryMonday09b",
+  "file": "ArtGalleryMonday09b.json",
+  "duration": 16.55,
+  "pair": "artgallerymonday332",
+  "part": "B",
+  "title": "Art gallery visit 09 \u00b7 B"
+ },
+ {
+  "id": "ArtGalleryMonday10a",
+  "name": "ArtGalleryMonday10a",
+  "file": "ArtGalleryMonday10a.json",
+  "duration": 38.75,
+  "title": "Art gallery visit 10"
+ },
+ {
+  "id": "ArtGalleryMonday11a",
+  "name": "ArtGalleryMonday11a",
+  "file": "ArtGalleryMonday11a.json",
+  "duration": 122.3,
+  "pair": "artgallerymonday2447",
+  "part": "A",
+  "title": "Art gallery visit 11 \u00b7 A"
+ },
+ {
+  "id": "ArtGalleryMonday11b",
+  "name": "ArtGalleryMonday11b",
+  "file": "ArtGalleryMonday11b.json",
+  "duration": 122.3,
+  "pair": "artgallerymonday2447",
+  "part": "B",
+  "title": "Art gallery visit 11 \u00b7 B"
+ },
+ {
+  "id": "ArtGalleryMonday12a",
+  "name": "ArtGalleryMonday12a",
+  "file": "ArtGalleryMonday12a.json",
+  "duration": 16.0,
+  "pair": "artgallerymonday321",
+  "part": "A",
+  "title": "Art gallery visit 12 \u00b7 A"
+ },
+ {
+  "id": "ArtGalleryMonday12b",
+  "name": "ArtGalleryMonday12b",
+  "file": "ArtGalleryMonday12b.json",
+  "duration": 16.0,
+  "pair": "artgallerymonday321",
+  "part": "B",
+  "title": "Art gallery visit 12 \u00b7 B"
+ },
+ {
+  "id": "ArtGalleryMonday13a",
+  "name": "ArtGalleryMonday13a",
+  "file": "ArtGalleryMonday13a.json",
+  "duration": 21.9,
+  "pair": "artgallerymonday439",
+  "part": "A",
+  "title": "Art gallery visit 13 \u00b7 A"
+ },
+ {
+  "id": "ArtGalleryMonday13b",
+  "name": "ArtGalleryMonday13b",
+  "file": "ArtGalleryMonday13b.json",
+  "duration": 21.9,
+  "pair": "artgallerymonday439",
+  "part": "B",
+  "title": "Art gallery visit 13 \u00b7 B"
+ },
+ {
+  "id": "ArtGalleryMonday14a",
+  "name": "ArtGalleryMonday14a",
+  "file": "ArtGalleryMonday14a.json",
+  "duration": 43.85,
+  "pair": "artgallerymonday878",
+  "part": "A",
+  "title": "Art gallery visit 14 \u00b7 A"
+ },
+ {
+  "id": "ArtGalleryMonday14b",
+  "name": "ArtGalleryMonday14b",
+  "file": "ArtGalleryMonday14b.json",
+  "duration": 43.85,
+  "pair": "artgallerymonday878",
+  "part": "B",
+  "title": "Art gallery visit 14 \u00b7 B"
+ },
+ {
+  "id": "ArtGalleryMonday15a",
+  "name": "ArtGalleryMonday15a",
+  "file": "ArtGalleryMonday15a.json",
+  "duration": 30.05,
+  "pair": "artgallerymonday602",
+  "part": "A",
+  "title": "Art gallery visit 15 \u00b7 A"
+ },
+ {
+  "id": "ArtGalleryMonday15b",
+  "name": "ArtGalleryMonday15b",
+  "file": "ArtGalleryMonday15b.json",
+  "duration": 30.05,
+  "pair": "artgallerymonday602",
+  "part": "B",
+  "title": "Art gallery visit 15 \u00b7 B"
+ },
+ {
+  "id": "ArtGalleryMondaya",
+  "name": "ArtGalleryMondaya",
+  "file": "ArtGalleryMondaya.json",
+  "duration": 89.95,
+  "pair": "artgallerymonday1800",
+  "part": "A",
+  "title": "Art gallery visit \u00b7 A"
+ },
+ {
+  "id": "ArtGalleryMondayb",
+  "name": "ArtGalleryMondayb",
+  "file": "ArtGalleryMondayb.json",
+  "duration": 89.95,
+  "pair": "artgallerymonday1800",
+  "part": "B",
+  "title": "Art gallery visit \u00b7 B"
+ },
+ {
   "id": "artlook01",
   "name": "artlook01",
   "file": "artlook01.json",
   "duration": 41.5,
-  "title": "Gallery browse"
+  "title": "Art gallery browse 01"
+ },
+ {
+  "id": "artlook02",
+  "name": "artlook02",
+  "file": "artlook02.json",
+  "duration": 36.25,
+  "title": "Art gallery browse 02"
+ },
+ {
+  "id": "artlook03",
+  "name": "artlook03",
+  "file": "artlook03.json",
+  "duration": 42.45,
+  "pair": "artlook850",
+  "part": "A",
+  "title": "Art gallery browse 03 \u00b7 A"
+ },
+ {
+  "id": "artlook04",
+  "name": "artlook04",
+  "file": "artlook04.json",
+  "duration": 42.45,
+  "pair": "artlook850",
+  "part": "B",
+  "title": "Art gallery browse 03 \u00b7 B"
+ },
+ {
+  "id": "artsolo01",
+  "name": "artsolo01",
+  "file": "artsolo01.json",
+  "duration": 51.25,
+  "pair": "artsolo1026",
+  "part": "A",
+  "title": "Art gallery solo \u00b7 A"
+ },
+ {
+  "id": "artsolo02",
+  "name": "artsolo02",
+  "file": "artsolo02.json",
+  "duration": 51.25,
+  "pair": "artsolo1026",
+  "part": "B",
+  "title": "Art gallery solo \u00b7 B"
+ },
+ {
+  "id": "artsquat01",
+  "name": "artsquat01",
+  "file": "artsquat01.json",
+  "duration": 43.05,
+  "pair": "artsquat862",
+  "part": "A",
+  "title": "Art squat down \u00b7 A"
+ },
+ {
+  "id": "artsquat02",
+  "name": "artsquat02",
+  "file": "artsquat02.json",
+  "duration": 43.05,
+  "pair": "artsquat862",
+  "part": "B",
+  "title": "Art squat down \u00b7 B"
+ },
+ {
+  "id": "arttog01",
+  "name": "arttog01",
+  "file": "arttog01.json",
+  "duration": 42.15,
+  "pair": "arttog844",
+  "part": "A",
+  "title": "Art gallery duo \u00b7 A"
+ },
+ {
+  "id": "arttog02",
+  "name": "arttog02",
+  "file": "arttog02.json",
+  "duration": 42.15,
+  "pair": "arttog844",
+  "part": "B",
+  "title": "Art gallery duo \u00b7 B"
+ },
+ {
+  "id": "arttogether01",
+  "name": "arttogether01",
+  "file": "arttogether01.json",
+  "duration": 43.1,
+  "pair": "arttogether863",
+  "part": "A",
+  "title": "Art gallery duo 2 \u00b7 A"
+ },
+ {
+  "id": "arttogether02",
+  "name": "arttogether02",
+  "file": "arttogether02.json",
+  "duration": 43.1,
+  "pair": "arttogether863",
+  "part": "B",
+  "title": "Art gallery duo 2 \u00b7 B"
+ },
+ {
+  "id": "artwalk01",
+  "name": "artwalk01",
+  "file": "artwalk01.json",
+  "duration": 60.1,
+  "pair": "artwalk1203",
+  "part": "A",
+  "title": "Art gallery walk \u00b7 A"
+ },
+ {
+  "id": "artwalk02",
+  "name": "artwalk02",
+  "file": "artwalk02.json",
+  "duration": 60.1,
+  "pair": "artwalk1203",
+  "part": "B",
+  "title": "Art gallery walk \u00b7 B"
  },
  {
   "id": "dance01",
   "name": "dance01",
   "file": "dance01.json",
   "duration": 27.75,
-  "title": "Freestyle dance"
+  "pair": "dancepair",
+  "part": "A",
+  "title": "Dance"
+ },
+ {
+  "id": "danceo2",
+  "name": "danceo2",
+  "file": "danceo2.json",
+  "duration": 27.75,
+  "pair": "dancepair",
+  "part": "B",
+  "title": "Dance drag dancefloor 2"
+ },
+ {
+  "id": "dancedrag01",
+  "name": "dancedrag01",
+  "file": "dancedrag01.json",
+  "duration": 33.95,
+  "pair": "dancedrag680",
+  "part": "A",
+  "title": "Dance drag dancefloor \u00b7 A"
+ },
+ {
+  "id": "dancedrag02",
+  "name": "dancedrag02",
+  "file": "dancedrag02.json",
+  "duration": 33.95,
+  "pair": "dancedrag680",
+  "part": "B",
+  "title": "Dance drag dancefloor \u00b7 B"
+ },
+ {
+  "id": "dancetogether01",
+  "name": "dancetogether01",
+  "file": "dancetogether01.json",
+  "duration": 46.15,
+  "pair": "dancetogether924",
+  "part": "A",
+  "title": "Dance together \u00b7 A"
+ },
+ {
+  "id": "dancetogether02",
+  "name": "dancetogether02",
+  "file": "dancetogether02.json",
+  "duration": 46.15,
+  "pair": "dancetogether924",
+  "part": "B",
+  "title": "Dance together \u00b7 B"
+ },
+ {
+  "id": "feelingit01",
+  "name": "feelingit01",
+  "file": "feelingit01.json",
+  "duration": 43.9,
+  "title": "Feeling it"
  },
  {
   "id": "fistpump01",
   "name": "fistpump01",
   "file": "fistpump01.json",
   "duration": 53.45,
-  "title": "Fist pump"
+  "pair": "fistpump1070",
+  "part": "A",
+  "title": "Fist pump \u00b7 A"
+ },
+ {
+  "id": "fistpump02",
+  "name": "fistpump02",
+  "file": "fistpump02.json",
+  "duration": 53.45,
+  "pair": "fistpump1070",
+  "part": "B",
+  "title": "Fist pump \u00b7 B"
+ },
+ {
+  "id": "groove01",
+  "name": "groove01",
+  "file": "groove01.json",
+  "duration": 39.45,
+  "title": "Groove"
+ },
+ {
+  "id": "MocapList01a",
+  "name": "MocapList01a",
+  "file": "MocapList01a.json",
+  "duration": 56.25,
+  "pair": "mocaplist1126",
+  "part": "A",
+  "title": "Movement 1 01 \u00b7 A"
+ },
+ {
+  "id": "MocapList01b",
+  "name": "MocapList01b",
+  "file": "MocapList01b.json",
+  "duration": 56.25,
+  "pair": "mocaplist1126",
+  "part": "B",
+  "title": "Movement 1 01 \u00b7 B"
+ },
+ {
+  "id": "MocapList02a",
+  "name": "MocapList02a",
+  "file": "MocapList02a.json",
+  "duration": 37.25,
+  "pair": "mocaplist746",
+  "part": "A",
+  "title": "Movement 1 02 \u00b7 A"
+ },
+ {
+  "id": "MocapList02b",
+  "name": "MocapList02b",
+  "file": "MocapList02b.json",
+  "duration": 37.25,
+  "pair": "mocaplist746",
+  "part": "B",
+  "title": "Movement 1 02 \u00b7 B"
+ },
+ {
+  "id": "MocapList03a",
+  "name": "MocapList03a",
+  "file": "MocapList03a.json",
+  "duration": 29.55,
+  "pair": "mocaplist592",
+  "part": "A",
+  "title": "Movement 1 03 \u00b7 A"
+ },
+ {
+  "id": "MocapList03b",
+  "name": "MocapList03b",
+  "file": "MocapList03b.json",
+  "duration": 29.55,
+  "pair": "mocaplist592",
+  "part": "B",
+  "title": "Movement 1 03 \u00b7 B"
+ },
+ {
+  "id": "MocapList04a",
+  "name": "MocapList04a",
+  "file": "MocapList04a.json",
+  "duration": 40.5,
+  "pair": "mocaplist811",
+  "part": "A",
+  "title": "Movement 1 04 \u00b7 A"
+ },
+ {
+  "id": "MocapList04b",
+  "name": "MocapList04b",
+  "file": "MocapList04b.json",
+  "duration": 40.5,
+  "pair": "mocaplist811",
+  "part": "B",
+  "title": "Movement 1 04 \u00b7 B"
+ },
+ {
+  "id": "party01",
+  "name": "party01",
+  "file": "party01.json",
+  "duration": 63.6,
+  "title": "Party"
+ },
+ {
+  "id": "phone01",
+  "name": "phone01",
+  "file": "phone01.json",
+  "duration": 51.0,
+  "title": "Phone"
+ },
+ {
+  "id": "samnoesgoes",
+  "name": "samnoesgoes",
+  "file": "samnoesgoes.json",
+  "duration": 15.85,
+  "title": "Sam noes goes"
+ },
+ {
+  "id": "secarrest01",
+  "name": "secarrest01",
+  "file": "secarrest01.json",
+  "duration": 29.9,
+  "pair": "secarrestscene",
+  "part": "A",
+  "title": "Security arrest"
+ },
+ {
+  "id": "secdraw02",
+  "name": "secdraw02",
+  "file": "secdraw02.json",
+  "duration": 29.9,
+  "pair": "secarrestscene",
+  "part": "B",
+  "title": "Security draw weapon"
+ },
+ {
+  "id": "secchallenge02",
+  "name": "secchallenge02",
+  "file": "secchallenge02.json",
+  "duration": 47.9,
+  "title": "Security challenge"
+ },
+ {
+  "id": "secgun01",
+  "name": "secgun01",
+  "file": "secgun01.json",
+  "duration": 27.65,
+  "pair": "secstandoff",
+  "part": "A",
+  "title": "Security gun out"
+ },
+ {
+  "id": "secvosh01",
+  "name": "secvosh01",
+  "file": "secvosh01.json",
+  "duration": 27.65,
+  "pair": "secstandoff",
+  "part": "B",
+  "title": "Security voshelle"
  },
  {
   "id": "secidle01",
   "name": "secidle01",
   "file": "secidle01.json",
   "duration": 31.65,
-  "title": "Guard idle"
+  "pair": "secidle634",
+  "part": "A",
+  "title": "Security idle \u00b7 A"
+ },
+ {
+  "id": "secidle02",
+  "name": "secidle02",
+  "file": "secidle02.json",
+  "duration": 31.65,
+  "pair": "secidle634",
+  "part": "B",
+  "title": "Security idle \u00b7 B"
  },
  {
   "id": "secwalk02",
   "name": "secwalk02",
   "file": "secwalk02.json",
   "duration": 46.45,
-  "title": "Guard patrol walk"
+  "title": "Security walk"
+ },
+ {
+  "id": "selfie01",
+  "name": "selfie01",
+  "file": "selfie01.json",
+  "duration": 43.0,
+  "pair": "selfie861",
+  "part": "A",
+  "title": "Selfie \u00b7 A"
+ },
+ {
+  "id": "selfie02",
+  "name": "selfie02",
+  "file": "selfie02.json",
+  "duration": 43.0,
+  "pair": "selfie861",
+  "part": "B",
+  "title": "Selfie \u00b7 B"
+ },
+ {
+  "id": "serialkiller",
+  "name": "serialkiller",
+  "file": "serialkiller.json",
+  "duration": 109.25,
+  "title": "Serial killer"
+ },
+ {
+  "id": "sway02",
+  "name": "sway02",
+  "file": "sway02.json",
+  "duration": 35.65,
+  "title": "Sway"
+ },
+ {
+  "id": "voshartlook01",
+  "name": "voshartlook01",
+  "file": "voshartlook01.json",
+  "duration": 22.3,
+  "title": "Voshelle art look 01"
+ },
+ {
+  "id": "voshartlook02",
+  "name": "voshartlook02",
+  "file": "voshartlook02.json",
+  "duration": 57.6,
+  "title": "Voshelle art look 02"
+ },
+ {
+  "id": "voshtablewalk01",
+  "name": "voshtablewalk01",
+  "file": "voshtablewalk01.json",
+  "duration": 29.4,
+  "title": "Voshelle table walk"
  }
 ]

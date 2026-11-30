@@ -57,6 +57,13 @@
   .motion:hover{background:var(--surface-2);color:var(--text)}
   .motion.on{border-left-color:var(--accent);background:var(--surface-2);color:var(--text)}
   .motion .len{font-family:var(--mono);font-size:10px;color:var(--text-3)}
+  /* two takes of one recording, a performer in each: tied together by the bar
+     down the left so they do not read as two unrelated animations */
+  .motion.pair{border-left-color:#3d4a24}
+  .motion.pair.over{border-bottom-color:transparent}
+  .motion.pair.under{padding-top:8px}
+  .motion.pair.over{padding-bottom:8px}
+  .motion.pair.on{border-left-color:var(--accent)}
 
   .center{display:flex;flex-direction:column;min-width:0;min-height:0}
   #stage{flex:1;min-height:0;position:relative;overflow:hidden;cursor:grab}

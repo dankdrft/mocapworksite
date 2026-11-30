@@ -50,11 +50,29 @@ async function loadCatalogue() {
   catalogue = await res.json();
   const list = $('motions');
   list.textContent = '';
+  // two takes marked with the same `pair` were shot at once, one performer in
+  // each file, so they are tied together in the list rather than left to look
+  // like two animations that happen to share a name
+  const together = new Map();
   for (const e of catalogue) {
+    if (e.pair) together.set(e.pair, (together.get(e.pair) || 0) + 1);
+  }
+  catalogue.forEach((e, i) => {
     const b = document.createElement('button');
     b.type = 'button';
     b.className = 'motion';
     b.dataset.id = e.id;
+    if (e.pair && together.get(e.pair) > 1) {
+      b.classList.add('pair');
+      // only draw the tie where the other half really is next door, so a list
+      // that puts them apart does not join two unrelated rows instead
+      const above = catalogue[i - 1] && catalogue[i - 1].pair === e.pair;
+      const below = catalogue[i + 1] && catalogue[i + 1].pair === e.pair;
+      if (above) b.classList.add('under');
+      if (below) b.classList.add('over');
+      const mate = catalogue.find((o) => o !== e && o.pair === e.pair);
+      b.title = mate ? `Shot as a pair with ${mate.title || mate.name}` : '';
+    }
     const name = document.createElement('span');
     name.textContent = e.title || e.name;
     const len = document.createElement('span');
@@ -63,7 +81,7 @@ async function loadCatalogue() {
     b.append(name, len);
     b.addEventListener('click', () => choose(e.id));
     list.append(b);
-  }
+  });
   if (catalogue.length) await choose(params.get('motion') || catalogue[0].id);
 }
 
