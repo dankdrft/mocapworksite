@@ -29,8 +29,9 @@
     <nav class="navlinks" id="menu" aria-label="Primary">
       <a href="#library">Library</a>
       <a href="preview/">Live preview <span class="tag">New</span></a>
+      <a href="#cleanup">Mocap cleanup</a>
       <a href="#custom">Custom capture</a>
-      <a href="#included">What's included</a>
+      <a class="opt" href="#included">What's included</a>
     </nav>
     <div class="actions">
       <a class="btn btn-solid" href="#waitlist">Join the waitlist</a>
@@ -192,6 +193,25 @@
     </div>
   </section>
 
+  <!-- MOCAP CLEANUP SERVICE -->
+  <section class="section" id="cleanup">
+    <div class="wrap feature">
+      <div>
+        <div class="eyebrow reveal"><span class="bar" aria-hidden="true"></span><span class="mono">Service · Mocap cleanup</span></div>
+        <h2 class="h2 reveal">Send us your takes. Get them back <span class="g">clean</span>.</h2>
+        <p class="lead reveal">Our studio cleans motion capture you already have: jitter, sliding feet, pops, flipped joints and tilted toes. You get back an FBX that imports the same way as the one you sent, with a report of what was fixed.</p>
+        <div class="btnrow reveal">
+          <a class="btn btn-solid" href="#custom" data-request="Mocap cleanup">Request a cleanup <span class="arr" aria-hidden="true">&rarr;</span></a>
+        </div>
+      </div>
+      <div class="steps reveal">
+        <div class="row"><span class="n">01</span><span class="t">Tell us what you have</span><span class="d">How many takes, and what they were captured with. FBX exported from Vicon Shogun is what we handle today.</span></div>
+        <div class="row"><span class="n">02</span><span class="t">Send the takes</span><span class="d">We reply with how to get them to us. Your files stay private to our team.</span></div>
+        <div class="row"><span class="n">03</span><span class="t">Download the result</span><span class="d">A private link to each cleaned take, good for seven days.</span></div>
+      </div>
+    </div>
+  </section>
+
   <!-- WAITLIST -->
   <section class="section" id="waitlist">
     <div class="wrap signup">
@@ -226,6 +246,7 @@
           <span>Full Vicon stage</span>
           <span>Captured in Las Vegas</span>
           <span>Tailored to your specification</span>
+          <span>Cleanup of takes you already have</span>
         </div>
       </div>
       <div class="panel reveal">
@@ -235,7 +256,7 @@
           <div class="form-grid">
             <div class="field"><label for="c-name">Your name</label><input id="c-name" class="tin" type="text" name="name" placeholder="Jordan Rivera" maxlength="120" required /></div>
             <div class="field"><label for="c-email">Email address</label><input id="c-email" class="tin" type="email" name="email" placeholder="jordan@studio.com" maxlength="254" required /></div>
-            <div class="field"><label for="c-type">Project type</label><select id="c-type" name="project_type"><option value="">Select a project type</option><option>Game development</option><option>Film / TV</option><option>Virtual production</option><option>Other</option></select></div>
+            <div class="field"><label for="c-type">Project type</label><select id="c-type" name="project_type"><option value="">Select a project type</option><option>Game development</option><option>Film / TV</option><option>Virtual production</option><option>Mocap cleanup</option><option>Other</option></select></div>
             <div class="field"><label for="c-budget">Budget range — optional</label><select id="c-budget" name="budget_range"><option value="">Select budget range</option><option>Under $1k</option><option>$1k – $5k</option><option>$5k – $20k</option><option>$20k+</option></select></div>
             <div class="field full"><label for="c-details">Describe your custom animation needs</label><textarea id="c-details" class="tin" name="details" maxlength="5000" placeholder="Number of animations, style, character details, timeline…"></textarea></div>
           </div>
@@ -272,7 +293,7 @@
         <p>Studio-captured motion capture for games, film, and virtual production. Royalty-free, instant download. Launching soon.</p>
       </div>
       <div class="foot-col"><h5>Product</h5><a href="#waitlist">Waitlist</a><a href="#library">The library</a><a href="preview/">Live preview</a><a href="#included">What's included</a></div>
-      <div class="foot-col"><h5>Company</h5><a href="#custom">Custom capture</a><a href="#custom">Contact</a><a href="#waitlist">Early access</a></div>
+      <div class="foot-col"><h5>Company</h5><a href="#cleanup">Mocap cleanup</a><a href="#custom">Custom capture</a><a href="#custom">Contact</a><a href="staff/">Staff sign-in</a><a href="#waitlist">Early access</a></div>
       <div class="foot-col"><h5>Formats</h5><a href="#library">Unreal Engine</a><a href="#library">Unity</a><a href="#library">Blender</a><a href="#library">Maya</a></div>
     </div>
     <div class="foot-bot">
@@ -289,6 +310,11 @@
     toggle.setAttribute('aria-expanded',open);
   });
   menu.addEventListener('click',function(e){if(e.target.closest('a'))menu.classList.remove('open');});
+
+  // a button that leads to the request form with its subject already chosen
+  document.querySelectorAll('[data-request]').forEach(function(b){
+    b.addEventListener('click',function(){var s=document.getElementById('c-type'); if(s) s.value=b.getAttribute('data-request');});
+  });
 
   var reduce=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   if('IntersectionObserver' in window && !reduce){

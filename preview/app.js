@@ -2,7 +2,7 @@
 // There is no way to save an animation from here, by design.
 import * as THREE from 'three';
 import { BODY, FINGER_JOINTS, JOINTS, JOINT_LABELS, Retargeter, listBones, loadMotion } from './engine.js';
-import { loadMannequin, parseGltf, tidy } from './loaders.js';
+import { loadMannequin, parseGltf, prepareFbx, shrinkTextures, tidy } from './loaders.js';
 import { Stage } from './stage.js';
 
 const $ = (id) => document.getElementById(id);
@@ -148,6 +148,18 @@ function say(text, bad = false) {
   $('status').classList.toggle('bad', bad);
 }
 
+/** Ask before opening something heavy. Resolves true to go on, false to stop. */
+function confirmHeavy(text) {
+  return new Promise((resolve) => {
+    const box = $('ask');
+    $('ask-text').textContent = text;
+    box.hidden = false;
+    const done = (yes) => { box.hidden = true; $('ask-yes').onclick = null; $('ask-no').onclick = null; resolve(yes); };
+    $('ask-yes').onclick = () => done(true);
+    $('ask-no').onclick = () => done(false);
+  });
+}
+
 async function parseCharacter(files) {
   const list = [...files];
   const main = list.find((f) => /\.(glb|gltf|vrm|fbx)$/i.test(f.name));
@@ -166,17 +178,44 @@ async function parseCharacter(files) {
   const settled = new Promise((resolve) => {
     manager.onStart = () => { pending = true; };
     manager.onLoad = resolve;
-    setTimeout(resolve, 6000);
+    setTimeout(resolve, 90000);
   });
+  const mb = Math.round(main.size / 1048576);
+  const paint = () => new Promise((r) => requestAnimationFrame(() => setTimeout(r)));
+  const notes = [];
+  const fit = async (object) => {
+    const n = await shrinkTextures(object, { onProgress: (i, of) => say(`Fitting textures: ${i} of ${of}…`) });
+    if (n) notes.push(`${n} large textures were reduced`);
+    return tidy(object);
+  };
   try {
+    if (main.size > 1900 * 1048576) {
+      throw new Error(`This file is ${(main.size / 1073741824).toFixed(1)} GB, which is more than a browser can open. Export it without embedded textures, or with smaller ones.`);
+    }
+    if (main.size > 250 * 1048576 && !(await confirmHeavy(`This file is ${mb} MB. Files this size can run the browser out of memory. Smaller textures (2K or less) and no subdivision make it much lighter.`))) {
+      throw new Error('Not opened.');
+    }
+    say(`Reading ${main.name} (${mb} MB)…`);
     const buffer = await main.arrayBuffer();
     if (/\.fbx$/i.test(main.name)) {
+      const info = prepareFbx(buffer);
+      if (!info.binary && main.size > 80 * 1048576) {
+        throw new Error(`This is a text (ASCII) FBX of ${mb} MB. A browser cannot open one that large. Export it as a binary FBX.`);
+      }
+      if (info.binary && info.version < 7000) {
+        throw new Error('This FBX uses a format from before 2011, which cannot be opened here. Export it as FBX 2014 or newer.');
+      }
+      if (info.morphs) notes.push('facial morphs are left out of the preview');
+      say('Building the character. The page may pause for a moment…');
+      await paint();
       const { FBXLoader } = await import('three/addons/loaders/FBXLoader.js');
       const object = new FBXLoader(manager).parse(buffer, '');
       if (pending) await settled;
-      return { object: tidy(object), name: main.name };
+      return { object: await fit(object), name: main.name, notes };
     }
-    return { object: await parseGltf(buffer, manager), name: main.name };
+    say('Building the character…');
+    await paint();
+    return { object: await fit(await parseGltf(buffer, manager)), name: main.name, notes };
   } finally {
     setTimeout(() => urls.forEach((u) => URL.revokeObjectURL(u)), 60000);
   }
@@ -256,8 +295,9 @@ async function openFiles(files) {
   if (!files || !files.length) return;
   say('Opening your character…');
   try {
-    const { object, name } = await parseCharacter(files);
+    const { object, name, notes } = await parseCharacter(files);
     useCharacter(object, name);
+    if (notes && notes.length) $('status').textContent += ` Note: ${notes.join('; ')}.`;
   } catch (e) {
     console.error(e);
     say(e.message || 'That file could not be opened.', true);

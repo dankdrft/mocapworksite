@@ -229,6 +229,8 @@ footer{padding:60px 0 34px}
 
 /* ---- smaller screens ---- */
 @media (max-width:1180px){
+  .navlinks{gap:20px}
+  .navlinks a.opt{display:none}
   .live{position:static;width:min(420px,calc(100% - 2 * var(--pad)));margin:-28px auto 40px}
 }
 @media (max-width:1000px){

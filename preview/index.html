@@ -90,6 +90,8 @@
   #charname{font-family:var(--display);font-weight:700;font-stretch:108%;font-size:17px;letter-spacing:-.01em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   #status{padding:6px 16px 14px;color:var(--text-2);font-size:12px}
   #status.bad{color:var(--bad)}
+  #ask{margin:0 16px 14px;border:1px solid var(--bad);padding:12px}
+  #ask p{color:var(--text-2);font-size:12px;margin-bottom:10px}
   details{border-top:1px solid var(--line)}
   summary{list-style:none;cursor:pointer;padding:12px 16px;display:flex;justify-content:space-between}
   summary::-webkit-details-marker{display:none}
@@ -163,12 +165,16 @@
       <button class="btn solid" id="choose" type="button">Choose a file</button>
       <input id="file" type="file" accept=".fbx,.glb,.gltf,.vrm,.bin,.png,.jpg,.jpeg" multiple hidden />
     </div>
-    <p class="private">FBX, GLB, glTF or VRM, rigged as a humanoid. The file is opened in your browser and is not uploaded.</p>
+    <p class="private">FBX, GLB, glTF or VRM, rigged as a humanoid, resting in a T-pose or A-pose. The file is opened in your browser and is not uploaded. Lighter files open faster: textures of 2K or less, no subdivision.</p>
     <div class="current">
       <span id="charname">Mannequin</span>
       <button class="btn" id="standin" type="button" hidden>Use mannequin</button>
     </div>
     <p id="status">Loading…</p>
+    <div id="ask" hidden>
+      <p id="ask-text"></p>
+      <div><button class="btn on" id="ask-yes" type="button">Open anyway</button> <button class="btn" id="ask-no" type="button">Cancel</button></div>
+    </div>
     <details>
       <summary><span class="mono">Bone matching</span></summary>
       <p class="maphelp">Bones are matched by name. If a limb moves wrongly, pick the right bone here.</p>
