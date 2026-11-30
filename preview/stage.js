@@ -65,6 +65,7 @@ export class Stage {
     this.shift = { x: 0, y: 0 };
     this._bonesWanted = false;
     this._running = false;
+    this.partner = null;
 
     const r = new THREE.WebGLRenderer({ antialias: true, alpha: !!opts.transparent, powerPreference: 'high-performance' });
     r.setPixelRatio(Math.min(window.devicePixelRatio || 1, opts.maxPixelRatio || 2));
@@ -199,6 +200,69 @@ export class Stage {
     this.snapCamera();
   }
 
+  /**
+   * Stand the other half of a two-person recording beside this one.
+   *
+   * Both takes were normalised on export to start at the origin facing front,
+   * which is right for watching one and would stand them inside each other
+   * here. Each file carries where its performer actually stood, so the second
+   * is put back at the offset and turn that separates them. The character's
+   * own group already carries the turn that stands it upright, so the
+   * placement goes on a wrapper around it rather than on the group itself.
+   *
+   * @param {Retargeter|null} retargeter  null takes the partner away
+   * @param {object} [motion]  what the partner performs
+   */
+  setPartner(retargeter, motion) {
+    if (this.partner) {
+      this.scene.remove(this.partner.stand);
+      this.partner = null;
+    }
+    if (!retargeter || !motion) return;
+
+    retargeter.character.traverse((o) => {
+      if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; }
+      if (o.isLight || o.isCamera) o.visible = false;
+    });
+    retargeter.setReference(motion.rest);
+    retargeter.inPlace = this.retargeter ? this.retargeter.inPlace : false;
+
+    const stand = new THREE.Group();
+    stand.name = 'preview-partner';
+    stand.add(retargeter.group);
+    this.scene.add(stand);
+
+    const player = new Player();
+    player.setMotion(motion, this.player.time || 0);
+    player.playing = this.player.playing;
+    player.rate = this.player.rate;
+    player.loop = this.player.loop;
+
+    this.partner = { rt: retargeter, player, stand };
+    this.placePartner();
+    this.update(0);
+  }
+
+  /** Work out where the partner stands, from what both files remember. */
+  placePartner() {
+    const p = this.partner;
+    const mine = this.player.motion && this.player.motion.stance;
+    const theirs = p && p.player.motion && p.player.motion.stance;
+    if (!p) return;
+    if (!mine || !theirs || !this.retargeter) {
+      // nothing to go on: stand them a stride to the side rather than inside
+      p.stand.position.set(1.2, 0, 0);
+      p.stand.rotation.y = 0;
+      return;
+    }
+    const leg = this.retargeter.leg;
+    const s = Math.sin(mine.yaw), c = Math.cos(mine.yaw);
+    const dx = theirs.x - mine.x, dz = theirs.z - mine.z;
+    // into the frame of the one we are watching: it faces +z, its right is +x
+    p.stand.position.set((s * dz - c * dx) * leg, 0, (s * dx + c * dz) * leg);
+    p.stand.rotation.y = theirs.yaw - mine.yaw;
+  }
+
   set showBones(on) { this._bonesWanted = !!on; this._applyBones(); }
 
   get showBones() { return this._bonesWanted; }
@@ -208,6 +272,7 @@ export class Stage {
   setMotion(motion) {
     if (this.retargeter) this.retargeter.setReference(motion.rest);
     this.player.setMotion(motion, 0);
+    this.setPartner(null);          // a different animation is a different pairing
   }
 
   /** Put the camera's aim straight on the character (after loading one, or a big jump). */
@@ -239,6 +304,14 @@ export class Stage {
         this.camera.position.add(_d);
         this.controls.target.add(_d);
       }
+    }
+    // the partner runs off the same dt, so the two stay in step however the
+    // transport is being played with
+    if (this.partner && this.partner.player.motion) {
+      const theirs = this.partner.player.update(dt);
+      this.partner.player.takeCut();
+      this.partner.rt.apply(theirs);
+      this.partner.stand.updateMatrixWorld(true);
     }
     const t = this.controls.target;
     this.grid.position.x = Math.round(t.x / CELL) * CELL;

@@ -37,7 +37,7 @@ function wire(formId, msgId, build, text) {
       form.reset();
       say('ok', outcome === 'duplicate' ? text.duplicate : text.saved);
     } catch (err) {
-      say('err', 'Something went wrong — please try again.');
+      say('err', 'Something went wrong. Please try again.');
     }
     if (btn) btn.disabled = false;
   });
@@ -49,8 +49,8 @@ wire('waitlist-form', 'waitlist-msg', {
   table: 'waitlist_signups',
   row: (d) => ({ email: clean(d.get('email'), 254), source: 'home' }),
 }, {
-  saved: 'You’re on the list — we’ll email you at launch.',
-  duplicate: 'You’re already on the list — we’ll email you at launch.',
+  saved: 'You’re on the list. We’ll email you at launch.',
+  duplicate: 'You’re already on the list. We’ll email you at launch.',
 });
 
 wire('custom-form', 'custom-msg', {
@@ -61,6 +61,6 @@ wire('custom-form', 'custom-msg', {
     details: clean(d.get('details'), 5000),
   }),
 }, {
-  saved: 'Request received — we’ll be in touch shortly.',
-  duplicate: 'Request received — we’ll be in touch shortly.',
+  saved: 'Request received. We’ll be in touch soon.',
+  duplicate: 'Request received. We’ll be in touch soon.',
 });

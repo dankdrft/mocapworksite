@@ -108,7 +108,7 @@ function int16(b64) {
 
 export function decodeMotion(json) {
   if (!json || json.format !== 'mocapwork-preview') throw new Error('Not a MocapWork preview file.');
-  if (json.version !== 4) throw new Error('This preview file is from an older exporter. Export it again.');
+  if (json.version !== 5) throw new Error('This preview file is from an older exporter. Export it again.');
   // a file lists the joints it carries; one made before fingers were added still plays
   const names = json.joints || BODY;
   const col = JOINTS.map((j) => names.indexOf(j));
@@ -120,6 +120,9 @@ export function decodeMotion(json) {
     rest: Object.fromEntries(JOINTS.map((j, k) => [j, col[k] >= 0 && json.rest ? json.rest[col[k]] : null]).filter((e) => e[1])),
     present: JOINTS.map((j, k) => col[k] >= 0 && (!json.present || !!json.present[col[k]])),
     posScale: json.posScale, rot: int16(json.rot), pos: int16(json.pos),
+    // where this performer stood and which way they faced on the stage, which
+    // is what lets the other half of a recording be put beside them
+    stance: json.stance || null,
   };
 }
 

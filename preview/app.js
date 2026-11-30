@@ -34,9 +34,44 @@ async function choose(id) {
     if (currentId !== id) return;                     // another was picked while this one loaded
     stage.setMotion(m);
     player.playing = true;
+    // Two takes of one recording: the button only means something here, and
+    // starts off, because one performer is what most people came to look at.
+    const mate = entry.pair && catalogue.find((o) => o.id !== id && o.pair === entry.pair);
+    $('both').hidden = !mate;
+    $('both').classList.remove('on');
+    $('both').textContent = 'Both';
     paintTransport();
   } catch (e) {
     say(e.message, true);
+  }
+}
+
+/** Put the other performer from this recording on the stage, or take them off. */
+async function toggleBoth() {
+  const btn = $('both');
+  if (stage.partner) {
+    stage.setPartner(null);
+    btn.classList.remove('on');
+    btn.textContent = 'Both';
+    return;
+  }
+  const entry = catalogue.find((e) => e.id === currentId);
+  const mate = entry && entry.pair && catalogue.find((o) => o.id !== entry.id && o.pair === entry.pair);
+  if (!mate) return;
+  const was = btn.textContent;
+  btn.textContent = 'Loading';
+  btn.disabled = true;
+  try {
+    const [motion, rt] = await Promise.all([getMotion(mate), loadMannequin()]);
+    if (currentId !== entry.id) return;               // they moved on while it loaded
+    stage.setPartner(rt, motion);
+    btn.classList.add('on');
+    btn.textContent = 'Both';
+  } catch (e) {
+    btn.textContent = was;
+    say(`Could not load the other performer: ${e.message}`, true);
+  } finally {
+    btn.disabled = false;
   }
 }
 
@@ -359,6 +394,7 @@ if (params.get('rig')) {
 } else {
   useMannequin().catch((e) => say(e.message, true));
 }
+$('both').addEventListener('click', toggleBoth);
 if (params.has('bones')) $('bones').click();
 if (params.has('inplace')) $('inplace').click();
 
