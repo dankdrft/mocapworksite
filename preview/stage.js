@@ -10,6 +10,11 @@ import { JOINTS, JOINT_PARENT, Player } from './engine.js';
 const INK = 0x0b0b0b;
 const ACCENT = 0xa3e635;
 const CELL = 0.5;
+// How far back framing a take will ever stand the camera. Someone who walks
+// the length of a gallery for two minutes would otherwise be framed from the
+// next postcode, and two ants on a floor is a worse shot than two people and
+// a bit of walking off the side.
+const FAREST = 14;
 
 const _v = new THREE.Vector3();
 const _d = new THREE.Vector3();
@@ -350,7 +355,18 @@ export class Stage {
     this._applyBones();
     this.layout();
     this.update(0);
-    this.snapCamera();
+    this.reframe();
+  }
+
+  /**
+   * Put the camera back on what is now on the stage.
+   *
+   * A camera that is following gets there by itself every frame, and a
+   * backdrop was placed by hand with `frame`, so neither wants moving.
+   */
+  reframe() {
+    if (this.follow) this.snapCamera();
+    else if (this.controls.enabled) this.frameAll();
   }
 
   /**
@@ -369,6 +385,7 @@ export class Stage {
     if (!retargeter || !motion) {
       this.layout();
       this.update(0);
+      this.reframe();
       return;
     }
 
@@ -384,6 +401,7 @@ export class Stage {
     this.actors[1] = this._adopt(retargeter, player);
     this.layout();
     this.update(0);
+    this.reframe();
   }
 
   /** The other performer, when there is one. */
@@ -487,9 +505,10 @@ export class Stage {
   setMotion(motion) {
     if (this.retargeter) this.retargeter.setReference(motion.rest);
     this.player.setMotion(motion, 0);
-    this.setPartner(null);          // a different animation is a different pairing
     if (this.actors[0]) this.actors[0].moved = { x: 0, z: 0, yaw: 0 };
+    this.setPartner(null);          // a different animation is a different pairing
     this.layout();
+    this.reframe();
   }
 
   // -------------------------------------------------------------------------
@@ -520,6 +539,72 @@ export class Stage {
     _d.set(point.x, this.focusHeight, point.z).sub(this.controls.target);
     this.camera.position.add(_d);
     this.controls.target.add(_d);
+  }
+
+  /**
+   * The ground this take covers, as a circle on the floor: everywhere anyone
+   * goes between the first frame and the last, in stage metres.
+   *
+   * A camera that chases the performer needs none of this. One that stays
+   * where it is put does: a shot framed on where a walk begins is a shot the
+   * walk leaves.
+   */
+  _extent() {
+    let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
+    for (const a of this.actors) {
+      const w = this._wanted(a);
+      const x0 = w.x + a.moved.x, z0 = w.z + a.moved.z;
+      const yaw = w.yaw + a.moved.yaw;
+      const sy = Math.sin(yaw), cy = Math.cos(yaw);
+      const take = (px, pz) => {
+        const x = x0 + cy * px + sy * pz;        // the turn the performer stands at
+        const z = z0 - sy * px + cy * pz;
+        if (x < minX) minX = x;
+        if (x > maxX) maxX = x;
+        if (z < minZ) minZ = z;
+        if (z > maxZ) maxZ = z;
+      };
+      const m = a.player.motion;
+      // held in place, or a file with no root track: they cover where they stand
+      if (!m || !m.pos || a.rt.inPlace) { take(0, 0); continue; }
+      const k = a.rt.leg / m.posScale;
+      // a few hundred samples find the corners of a walk; reading every frame
+      // of a two-minute take to place a camera is work for nothing
+      const step = Math.max(1, Math.ceil(m.frames / 400));
+      for (let i = 0; i < m.frames; i += step) take(m.pos[i * 3] * k, m.pos[i * 3 + 2] * k);
+      const last = (m.frames - 1) * 3;
+      take(m.pos[last] * k, m.pos[last + 2] * k);
+    }
+    if (minX > maxX) return null;
+    return { x: 0.5 * (minX + maxX), z: 0.5 * (minZ + maxZ), r: 0.5 * Math.hypot(maxX - minX, maxZ - minZ) };
+  }
+
+  /**
+   * Stand the camera back far enough to hold the whole take, keeping whatever
+   * angle it is already looking from.
+   *
+   * This is what a viewport does when you open something: it frames it once,
+   * and from then on it is yours. Keeping the angle means a visitor who has
+   * turned the scene the way they like it keeps that view as they click down
+   * the list, instead of being snapped back to a stock three-quarter shot.
+   */
+  frameAll({ margin = 1.2 } = {}) {
+    const ext = this._extent();
+    if (!ext) return;
+    const t = this.controls.target;
+    _d.copy(this.camera.position).sub(t);
+    if (_d.lengthSq() < 1e-6) _d.set(0.44, 0.3, 0.9);
+    _d.normalize();
+    const halfV = 0.5 * THREE.MathUtils.degToRad(this.camera.fov);
+    const halfH = Math.atan(Math.tan(halfV) * this.camera.aspect);
+    // across the floor, the ground they cover; up and down, a standing body,
+    // whichever of the two wants more room
+    const across = (ext.r * margin + 0.4) / Math.sin(halfH);
+    const upright = 1.05 / Math.sin(halfV);
+    const dist = Math.min(Math.max(Math.max(across, upright), this.controls.minDistance), FAREST);
+    t.set(ext.x, this.focusHeight, ext.z);
+    this.camera.position.copy(t).addScaledVector(_d, dist);
+    this.camera.lookAt(t);
   }
 
   /** Put the camera's aim on a performer (or on the pair's middle). */

@@ -232,7 +232,9 @@ for (const b of document.querySelectorAll('[data-speed]')) {
   });
 }
 const toggle = (id, fn) => $(id).addEventListener('click', () => fn($(id).classList.toggle('on')));
-toggle('inplace', (on) => { inPlace = on; for (const a of stage.actors) a.rt.inPlace = on; });
+// Holding them on the spot shrinks the take to the ground they stand on, so
+// the shot that held a walk is now a shot of two specks.
+toggle('inplace', (on) => { inPlace = on; for (const a of stage.actors) a.rt.inPlace = on; stage.reframe(); });
 toggle('bones', (on) => { stage.showBones = on; });
 toggle('loop', (on) => { player.loop = on; });
 // The camera stays where it is put, so the scene can be orbited rather than
@@ -261,7 +263,8 @@ window.addEventListener('keydown', (e) => {
   if (/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
   if (e.code === 'Space') { e.preventDefault(); togglePlay(); }
   if (e.code === 'Escape') stage.select(null);
-  if (e.code === 'KeyF') { e.preventDefault(); stage.snapCamera(); }   // frame what is selected
+  // F frames whoever is selected, or the whole take when no one is
+  if (e.code === 'KeyF') { e.preventDefault(); if (stage.selected) stage.snapCamera(); else stage.frameAll(); }
   if (e.code === 'ArrowLeft' || e.code === 'ArrowRight') {
     e.preventDefault();
     const step = (e.shiftKey ? 1 : 0.05) * (e.code === 'ArrowLeft' ? -1 : 1);
