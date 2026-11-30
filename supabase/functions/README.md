@@ -54,10 +54,11 @@ packs. It is not enough to sell anything, for two reasons:
 5. Set the secrets, then deploy:
 
    ```
-   supabase secrets set STRIPE_SECRET_KEY=sk_... STRIPE_WEBHOOK_SECRET=whsec_... SITE_URL=https://mocapwork.com
+   supabase secrets set STRIPE_SECRET_KEY=sk_... STRIPE_WEBHOOK_SECRET=whsec_...                         RESEND_API_KEY=re_... RECEIPT_FROM="MocapWork <orders@mocapwork.com>"                         SITE_URL=https://mocapwork.com
    supabase functions deploy checkout
    supabase functions deploy stripe-webhook --no-verify-jwt
    supabase functions deploy download --no-verify-jwt
+   supabase functions deploy resend-receipt --no-verify-jwt
    ```
 
    The two with `--no-verify-jwt` are authenticated by something other than a
@@ -66,15 +67,22 @@ packs. It is not enough to sell anything, for two reasons:
 6. Point a Stripe endpoint at `stripe-webhook` for
    `checkout.session.completed`, `checkout.session.async_payment_succeeded`
    and `charge.refunded`. Take the signing secret it gives you back to step 5.
-7. Test with Stripe in test mode and a test card before any of it is published.
+7. Check the receipt reads right: `node supabase/functions/_shared/receipt.test.mjs`
+   (add `--html` to write one out and open it).
+8. Test with Stripe in test mode and a test card before any of it is published.
+   Watch `receipts_outstanding` while you do: an empty view is the whole
+   point of the exercise.
 
 ## What is missing before this could take money
 
 - **The store page** and the `/downloads/` page. `checkout` already sends
   buyers to `/downloads/?order=<token>` and nothing is there.
-- **A receipt email.** Right now the only copy of the token is in the URL the
-  buyer lands on. Close that tab and the purchase is gone. This is the gap I
-  would fix first.
+- ~~A receipt email.~~ Done, in `_shared/receipt.ts`: the webhook sends it,
+  and `resend-receipt` sends it again for anyone who lost it. It needs
+  `RESEND_API_KEY` and `RECEIPT_FROM`, and a sending domain verified with
+  whoever carries the mail. `receipts_outstanding` lists paid orders whose
+  receipt never went -- that view is the one to watch, because a row in it is
+  someone who has been charged and cannot reach what they bought.
 - **Licence terms.** The site says "royalty-free" and nothing defines it.
 - **A decision about single animations.** The schema allows it
   (`animations.price_cents`), the home page promises it ("from $1"), and

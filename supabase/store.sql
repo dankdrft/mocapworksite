@@ -103,6 +103,26 @@ create table if not exists public.orders (
 create index if not exists orders_email on public.orders (lower(email));
 alter table public.orders enable row level security;
 
+-- Added after the table existed, so they go on with alter rather than inside
+-- the create above: "create table if not exists" skips the whole statement on
+-- a second run and a new column would never appear.
+--
+-- The token in the receipt is the buyer's only way back to their files, so
+-- whether that receipt actually went is part of the order, not a log line.
+alter table public.orders add column if not exists receipt_sent_at timestamptz;
+alter table public.orders add column if not exists receipt_tries int not null default 0;
+alter table public.orders add column if not exists receipt_error text;
+
+-- Paid for, and no receipt in their hands. This is the list that matters: a
+-- row here is someone who has been charged and cannot reach what they bought.
+create or replace view public.receipts_outstanding as
+  select o.id, o.token, o.email, o.amount_cents, o.currency,
+         o.paid_at, o.receipt_tries, o.receipt_error,
+         (select count(*) from public.entitlements e where e.order_id = o.id) as files
+    from public.orders o
+   where o.status = 'paid' and o.receipt_sent_at is null
+   order by o.paid_at;
+
 -- What was bought, and what it cost at the time. Prices move; receipts do not.
 create table if not exists public.order_items (
   id           uuid primary key default gen_random_uuid(),
@@ -209,6 +229,39 @@ begin
   return n;
 end $$;
 revoke all on function public.grant_order(uuid) from anon, authenticated;
+
+-- Everything a receipt needs to say, for one order. Kept here rather than
+-- assembled in the function so that the webhook and the "send it again" path
+-- cannot drift into describing the same order differently.
+create or replace function public.receipt_for_order(p_order uuid)
+returns table (token text, email text, amount_cents int, currency text,
+               paid_at timestamptz, lines jsonb, files int)
+language sql stable security definer set search_path = public as $$
+  select o.token, o.email, o.amount_cents, o.currency, o.paid_at,
+         coalesce((select jsonb_agg(jsonb_build_object('title', oi.title,
+                                                       'price_cents', oi.price_cents)
+                                    order by oi.title)
+                     from public.order_items oi where oi.order_id = o.id), '[]'::jsonb),
+         (select count(*)::int from public.entitlements e where e.order_id = o.id)
+    from public.orders o
+   where o.id = p_order and o.status = 'paid';
+$$;
+revoke all on function public.receipt_for_order(uuid) from anon, authenticated;
+
+-- Paid orders for an address, for the "send me my links again" path. The
+-- caller must answer the same way whether or not this returns anything:
+-- a page that says "no orders for that address" is a page that tells a
+-- stranger who has bought from you.
+create or replace function public.orders_for_email(p_email text)
+returns table (order_id uuid, token text, paid_at timestamptz)
+language sql stable security definer set search_path = public as $$
+  select o.id, o.token, o.paid_at
+    from public.orders o
+   where lower(o.email) = lower(trim(p_email)) and o.status = 'paid'
+   order by o.paid_at desc
+   limit 20;
+$$;
+revoke all on function public.orders_for_email(text) from anon, authenticated;
 
 -- What a token may take. The edge function calls this, then signs each path.
 -- It is security definer so the function needs no rights of its own, and it

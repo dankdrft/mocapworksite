@@ -17,6 +17,7 @@
 //          checkout.session.async_payment_succeeded and charge.refunded.
 import Stripe from "npm:stripe@16.12.0";
 import { createClient } from "npm:@supabase/supabase-js@2.45.0";
+import { sendReceipt } from "../_shared/receipt.ts";
 
 const stripe = new Stripe(Deno.env.get("STRIPE_SECRET_KEY")!, {
   apiVersion: "2024-06-20",
@@ -73,6 +74,15 @@ Deno.serve(async (req) => {
         const { data, error } = await db.rpc("grant_order", { p_order: orderId });
         if (error) return new Response(error.message, { status: 500 });
         console.log(`order ${orderId}: ${data} file(s) granted`);
+
+        // The receipt carries the only copy of the token, so it matters. It
+        // still must not decide whether this call succeeded: the money has
+        // moved and the files are granted, and answering anything but 2xx
+        // here would have Stripe replay a sale that already went through.
+        // sendReceipt swallows its own failures and writes them on the order,
+        // where receipts_outstanding lists them for someone to chase.
+        const { sent, why } = await sendReceipt(db, orderId);
+        if (!sent) console.error(`order ${orderId}: receipt NOT sent -- ${why}`);
         break;
       }
 
