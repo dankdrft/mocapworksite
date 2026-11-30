@@ -66,6 +66,7 @@ export class Stage {
     this._bonesWanted = false;
     this._running = false;
     this.partner = null;
+    this.spread = 0;          // extra metres between a pair, on top of where they stood
 
     const r = new THREE.WebGLRenderer({ antialias: true, alpha: !!opts.transparent, powerPreference: 'high-performance' });
     r.setPixelRatio(Math.min(window.devicePixelRatio || 1, opts.maxPixelRatio || 2));
@@ -238,29 +239,59 @@ export class Stage {
     player.rate = this.player.rate;
     player.loop = this.player.loop;
 
-    this.partner = { rt: retargeter, player, stand };
+    this.partner = { rt: retargeter, player, stand, truth: new THREE.Vector3() };
     this.placePartner();
     this.update(0);
   }
 
-  /** Work out where the partner stands, from what both files remember. */
+  /** Work out where the partner really stood, from what both files remember. */
   placePartner() {
     const p = this.partner;
-    const mine = this.player.motion && this.player.motion.stance;
-    const theirs = p && p.player.motion && p.player.motion.stance;
     if (!p) return;
+    const mine = this.player.motion && this.player.motion.stance;
+    const theirs = p.player.motion && p.player.motion.stance;
     if (!mine || !theirs || !this.retargeter) {
       // nothing to go on: stand them a stride to the side rather than inside
-      p.stand.position.set(1.2, 0, 0);
+      p.truth.set(1.2, 0, 0);
       p.stand.rotation.y = 0;
-      return;
+    } else {
+      const leg = this.retargeter.leg;
+      const s = Math.sin(mine.yaw), c = Math.cos(mine.yaw);
+      const dx = theirs.x - mine.x, dz = theirs.z - mine.z;
+      // into the frame of the one we are watching: it faces +z, its right is +x
+      p.truth.set((s * dz - c * dx) * leg, 0, (s * dx + c * dz) * leg);
+      p.stand.rotation.y = theirs.yaw - mine.yaw;
     }
-    const leg = this.retargeter.leg;
-    const s = Math.sin(mine.yaw), c = Math.cos(mine.yaw);
-    const dx = theirs.x - mine.x, dz = theirs.z - mine.z;
-    // into the frame of the one we are watching: it faces +z, its right is +x
-    p.stand.position.set((s * dz - c * dx) * leg, 0, (s * dx + c * dz) * leg);
-    p.stand.rotation.y = theirs.yaw - mine.yaw;
+    this.setSpread(this.spread);
+  }
+
+  /**
+   * Slide the partner further off, along the line between the two, without
+   * losing where they really stood.
+   *
+   * Pulling two performers apart makes each easier to watch, and it is a lie
+   * about the recording, so the true placement is kept and this is only ever
+   * added to it. Zero puts them back.
+   *
+   * @param {number} metres  how much further apart than they really were
+   */
+  setSpread(metres) {
+    this.spread = Math.max(0, metres || 0);
+    const p = this.partner;
+    if (!p) return;
+    const away = _d.copy(p.truth).setY(0);
+    // two performers who began on the same spot give no line to slide along
+    if (away.lengthSq() < 1e-6) away.set(1, 0, 0); else away.normalize();
+    p.stand.position.copy(p.truth).addScaledVector(away, this.spread);
+    p.stand.updateMatrixWorld(true);
+  }
+
+  /** How far apart they stand now, and how far apart they really were. */
+  spacing() {
+    const p = this.partner;
+    if (!p) return null;
+    const truth = Math.hypot(p.truth.x, p.truth.z);
+    return { truth, now: truth + this.spread, added: this.spread };
   }
 
   set showBones(on) { this._bonesWanted = !!on; this._applyBones(); }

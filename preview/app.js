@@ -40,10 +40,31 @@ async function choose(id) {
     $('both').hidden = !mate;
     $('both').classList.remove('on');
     $('both').textContent = 'Both';
+    paintGap();
     paintTransport();
   } catch (e) {
     say(e.message, true);
   }
+}
+
+/**
+ * Say how far apart the two are standing, and whether that is the truth.
+ *
+ * The point of showing both is where they really were, so sliding them apart
+ * has to look like a choice rather than the default: the label turns green and
+ * becomes a button that puts them back.
+ */
+function paintGap() {
+  const wrap = $('gapwrap'), label = $('gapval');
+  const s = stage.spacing();
+  wrap.hidden = !s;
+  if (!s) return;
+  const moved = s.added > 0.001;
+  label.classList.toggle('moved', moved);
+  label.textContent = moved ? `+${s.added.toFixed(2)} m` : 'True spacing';
+  label.title = moved
+    ? `They really stood ${s.truth.toFixed(2)} m apart. Click to put them back.`
+    : `They stood ${s.truth.toFixed(2)} m apart`;
 }
 
 /** Put the other performer from this recording on the stage, or take them off. */
@@ -53,6 +74,7 @@ async function toggleBoth() {
     stage.setPartner(null);
     btn.classList.remove('on');
     btn.textContent = 'Both';
+    paintGap();
     return;
   }
   const entry = catalogue.find((e) => e.id === currentId);
@@ -64,9 +86,12 @@ async function toggleBoth() {
   try {
     const [motion, rt] = await Promise.all([getMotion(mate), loadMannequin()]);
     if (currentId !== entry.id) return;               // they moved on while it loaded
+    stage.setSpread(0);                               // a new pairing starts true
+    $('gap').value = '0';
     stage.setPartner(rt, motion);
     btn.classList.add('on');
     btn.textContent = 'Both';
+    paintGap();
   } catch (e) {
     btn.textContent = was;
     say(`Could not load the other performer: ${e.message}`, true);
@@ -395,6 +420,13 @@ if (params.get('rig')) {
   useMannequin().catch((e) => say(e.message, true));
 }
 $('both').addEventListener('click', toggleBoth);
+$('gap').addEventListener('input', (e) => { stage.setSpread(parseFloat(e.target.value)); paintGap(); });
+$('gapval').addEventListener('click', () => {
+  if (!stage.spacing() || !stage.spread) return;      // already true, nothing to undo
+  $('gap').value = '0';
+  stage.setSpread(0);
+  paintGap();
+});
 if (params.has('bones')) $('bones').click();
 if (params.has('inplace')) $('inplace').click();
 

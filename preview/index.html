@@ -76,6 +76,14 @@
   .btn{font-family:var(--mono);font-size:10px;letter-spacing:.12em;text-transform:uppercase;background:var(--ink);border:1px solid var(--line-2);color:var(--text-2);padding:8px 12px;cursor:pointer;white-space:nowrap}
   .btn:hover{border-color:var(--text-3);color:var(--text)}
   .btn.on{border-color:var(--accent);color:var(--accent)}
+  .gap{display:inline-flex;align-items:center;gap:8px}
+  .gap input[type=range]{-webkit-appearance:none;appearance:none;width:104px;height:20px;background:none;cursor:pointer}
+  .gap input[type=range]::-webkit-slider-runnable-track{height:2px;background:var(--line-2)}
+  .gap input[type=range]::-moz-range-track{height:2px;background:var(--line-2)}
+  .gap input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:3px;height:14px;background:var(--accent);margin-top:-6px;border:0}
+  .gap input[type=range]::-moz-range-thumb{width:3px;height:14px;background:var(--accent);border:0;border-radius:0}
+  .gaplabel{font-size:10px;letter-spacing:.1em;text-transform:uppercase;background:none;border:0;color:var(--text-3);padding:0;cursor:default;white-space:nowrap;min-width:84px;text-align:left}
+  .gaplabel.moved{color:var(--accent);cursor:pointer;text-decoration:underline}
   .btn.solid{background:var(--accent);border-color:var(--accent);color:#0B0B0B;font-weight:500}
   .btn.solid:hover{background:#B9F25A}
   #play{min-width:68px}
@@ -162,6 +170,13 @@
       <button class="btn on" id="loop" type="button" title="Start again when the animation ends">Loop</button>
       <button class="btn" id="inplace" type="button" title="Keep the character on the spot">In place</button>
       <button class="btn" id="both" type="button" hidden title="Show the other performer from the same recording">Both</button>
+        <span class="gap" id="gapwrap" hidden>
+          <input id="gap" type="range" min="0" max="3" step="0.05" value="0"
+                 aria-label="Extra space between the two performers"
+                 title="Slide them apart. They start where they really stood.">
+          <button class="gaplabel mono" id="gapval" type="button"
+                  title="Put them back where they really stood">True spacing</button>
+        </span>
         <button class="btn" id="bones" type="button" title="Draw the skeleton over the character">Bones</button>
     </div>
   </section>
