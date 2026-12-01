@@ -14,10 +14,15 @@ function clock(t) {
 async function start() {
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const base = new URL('./motions/', import.meta.url);
-  const [catalogue, mannequin] = await Promise.all([
+  const [all, mannequin] = await Promise.all([
     fetch(new URL('index.json', base), { cache: 'no-cache' }).then((r) => r.json()),
     loadMannequin(),
   ]);
+  // The hero plays only the takes named in data-picks, in that order; the first one starts.
+  // With no list it falls back to the whole library.
+  const picks = (host.dataset.picks || '').split(/\s+/).filter(Boolean);
+  const chosen = picks.map((id) => all.find((e) => e.id === id)).filter(Boolean);
+  const catalogue = chosen.length ? chosen : all;
   if (!catalogue.length) return;
 
   const stage = new Stage(host, { transparent: true, controls: false, maxPixelRatio: 1.75 });
@@ -84,7 +89,7 @@ async function start() {
   toggle.addEventListener('click', () => setOpen(box.classList.contains('closed')));
   setOpen(roomy.matches);
 
-  await choose(host.dataset.start);
+  await choose(catalogue[0].id);
   stage.update(0);
   stage.snapCamera();
   layout();
