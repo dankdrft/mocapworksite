@@ -859,6 +859,28 @@ export class Retargeter {
         keep: twisted.has(at.get(m[L])) ? 0 : 0.5, out: new THREE.Quaternion(),
       });
     }
+
+    // Upper arms, on a character that has upper-arm twist bones made for it
+    // (the house mannequin: see addArmTwist in loaders.js). A capture keeps the
+    // upper arm's turn about its own length on the upper arm bone, so it all
+    // showed at the shoulder, and with the arm overhead or reaching across the
+    // skin there wrung like a sweet wrapper. As on a game rig, the upper arm
+    // bone keeps its swing and none of that roll, and its twist bones take the
+    // roll back by how far along the arm they sit: none at the shoulder, all of
+    // it at the elbow, where the forearm takes over. Nothing moves in the world.
+    this.uppers = [];
+    for (const side of ['left', 'right']) {
+      const S = `${side}Shoulder`, U = `${side}UpperArm`;
+      const b = m[U];
+      if (!b || !m[S] || at.get(b) === undefined) continue;
+      const tw = b.children.filter((c) => c.isBone && c.userData && c.userData.upperTwist > 0);
+      if (!tw.length) continue;
+      this.uppers.push({
+        shoulder: INDEX[S], upper: INDEX[U], axis: new THREE.Vector3(...ALIGN[U]), neutral: neutral[U].clone(),
+        out: new THREE.Quaternion(), roll: new THREE.Quaternion(), active: false,
+        bones: tw.map((t) => ({ bone: t, share: t.userData.upperTwist, rest: t.quaternion.clone() })),
+      });
+    }
   }
 
   /** Put the character back in its rest pose. */
@@ -874,6 +896,18 @@ export class Retargeter {
     const nodes = this.nodes;
     const fore = this._fore || (this._fore = new Map());
     fore.clear();
+    for (const u of this.uppers) {
+      u.active = !!(pose.present[u.shoulder] && pose.present[u.upper]);
+      if (!u.active) continue;
+      // the upper arm as its shoulder sees it, split into swing and roll about its own length
+      const rel = _q4.copy(pose.quats[u.shoulder]).invert().multiply(pose.quats[u.upper]);
+      const d = u.axis.x * rel.x + u.axis.y * rel.y + u.axis.z * rel.z;
+      u.roll.set(u.axis.x * d, u.axis.y * d, u.axis.z * d, rel.w);
+      if (u.roll.lengthSq() < 1e-12) u.roll.identity(); else u.roll.normalize();
+      const swing = rel.multiply(_q5.copy(u.roll).invert());
+      u.out.copy(pose.quats[u.shoulder]).multiply(swing);
+      fore.set(u.upper, u.out);
+    }
     for (const f of this.forearms) {
       if (!pose.present[f.upper] || !pose.present[f.lower]) continue;
       // the forearm as its upper arm sees it, split into bend and roll about its own length
@@ -904,6 +938,12 @@ export class Retargeter {
       _q2.set(t.axis.x * along, t.axis.y * along, t.axis.z * along, _q1.w);
       if (_q2.lengthSq() < 1e-12) _q2.identity(); else _q2.normalize();
       t.bone.quaternion.copy(_q3.identity().slerp(_q2, t.share)).multiply(t.rest);
+    }
+    for (const u of this.uppers) {
+      if (!u.active) continue;
+      // the roll taken off the upper arm, turned from the rest-pose frame into the bone's own
+      _q1.copy(u.neutral).invert().multiply(u.roll).multiply(u.neutral);
+      for (const t of u.bones) t.bone.quaternion.copy(_q2.identity().slerp(_q1, t.share)).multiply(t.rest);
     }
     _v1.copy(pose.pos).multiplyScalar(this.leg);
     _v1.y += this.ankle;

@@ -119,19 +119,22 @@ export async function parseGltf(buffer, manager) {
 }
 
 /**
- * Give the mannequin's forearms twist bones, so a turned forearm turns along
- * its length instead of wringing the elbow.
+ * Give the mannequin's arms twist bones, as a game rig has (the Unreal
+ * mannequin and MetaHumans carry upper-arm and forearm twist bones), so a
+ * turned arm turns along its length instead of wringing at one joint.
  *
  * The mannequin was built with an upper arm, a forearm and a hand and nothing
- * between, so all of a forearm's turn could only show at one joint. This hangs
- * `count` bones evenly along each forearm and shares the forearm's skin out
- * among them by how far along it each point sits. At rest every one of them
- * sits exactly where the forearm bone does (its inverse bind is the forearm's
- * shifted by its own offset), so the mesh is unchanged until something turns
- * them; the retargeter then turns each by its share of the forearm's roll.
- * Returns how many bones it added.
+ * between, so all of a forearm's turn could only show at the elbow and all of
+ * an upper arm's at the shoulder, where it wrung like a sweet wrapper with the
+ * arm overhead. This hangs `count` bones evenly along each upper arm and each
+ * forearm and shares the bone's skin out among them by how far along it each
+ * point sits. At rest every one of them sits exactly where its bone does (its
+ * inverse bind is the bone's shifted by its own offset), so the mesh is
+ * unchanged until something turns them; the retargeter then turns each by its
+ * share of the roll. Upper-arm ones are marked (`userData.upperTwist` = share)
+ * for the retargeter to find. Returns how many bones it added.
  */
-function addForearmTwist(root, count = 3) {
+function addArmTwist(root, count = 3) {
   let mesh = null;
   root.traverse((o) => { if (o.isSkinnedMesh && !mesh) mesh = o; });
   if (!mesh || !mesh.skeleton) return 0;
@@ -150,8 +153,9 @@ function addForearmTwist(root, count = 3) {
   const I = idx.array, W = wt.array, P = pos.array;
   const v = new THREE.Vector3();
   let added = 0;
-  for (const side of ['Left', 'Right']) {
-    const iF = find(`${side}ForeArm`), iH = find(`${side}Hand`);
+  const limbs = [['Arm', 'ForeArm', 'ArmTwist', true], ['ForeArm', 'Hand', 'ForeArmTwist', false]];
+  for (const side of ['Left', 'Right']) for (const [from, to, label, upper] of limbs) {
+    const iF = find(`${side}${from}`), iH = find(`${side}${to}`);
     if (iF < 0 || iH < 0 || bones[iH].parent !== bones[iF]) continue;
     const F = bones[iF], H = bones[iH];
     const elbow = inMesh(iF), span = inMesh(iH).sub(elbow), reach = span.lengthSq();
@@ -159,8 +163,9 @@ function addForearmTwist(root, count = 3) {
     const station = [iF];
     for (let k = 1; k <= count; k++) {
       const t = new THREE.Bone();
-      t.name = `${side}ForeArmTwist${k}`;
+      t.name = `${side}${label}${k}`;
       t.position.copy(H.position).multiplyScalar(k / (count + 1));
+      if (upper) t.userData.upperTwist = k / (count + 1);
       F.add(t);
       t.updateMatrix();
       bones.push(t);
@@ -203,6 +208,6 @@ export async function loadMannequin() {
   const res = await fetch(new URL('./assets/mannequin.glb', import.meta.url));
   if (!res.ok) throw new Error(`The mannequin could not be loaded (${res.status}).`);
   const model = await parseGltf(await res.arrayBuffer());
-  addForearmTwist(model);
+  addArmTwist(model);
   return new Retargeter(model);
 }
