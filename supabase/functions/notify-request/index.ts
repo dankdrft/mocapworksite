@@ -24,11 +24,18 @@
 //                           "MocapWork <requests@mocapwork.com>".
 import { createClient } from "npm:@supabase/supabase-js@2.45.0";
 
-const db = createClient(
-  Deno.env.get("SUPABASE_URL")!,
-  Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
-  { auth: { persistSession: false } },
-);
+// The project's secret key: the new kind if it has one, the legacy service
+// role key if not. Both are provided to every function by Supabase.
+function serverKey(): string {
+  try {
+    const keys = JSON.parse(Deno.env.get("SUPABASE_SECRET_KEYS") ?? "{}") as Record<string, string>;
+    const key = keys.default ?? Object.values(keys)[0];
+    if (key) return key;
+  } catch { /* not set or not JSON: use the legacy key */ }
+  return Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+}
+
+const db = createClient(Deno.env.get("SUPABASE_URL")!, serverKey(), { auth: { persistSession: false } });
 
 export type CustomRequest = {
   name: string;
