@@ -1,4 +1,5 @@
 // Loading characters: the house mannequin, and whatever a visitor brings.
+import * as THREE from 'three';
 import { Retargeter } from './engine.js';
 
 // keep this version in step with the import map in the pages
@@ -117,9 +118,91 @@ export async function parseGltf(buffer, manager) {
   return tidy((await loader.parseAsync(buffer, '')).scene);
 }
 
+/**
+ * Give the mannequin's forearms twist bones, so a turned forearm turns along
+ * its length instead of wringing the elbow.
+ *
+ * The mannequin was built with an upper arm, a forearm and a hand and nothing
+ * between, so all of a forearm's turn could only show at one joint. This hangs
+ * `count` bones evenly along each forearm and shares the forearm's skin out
+ * among them by how far along it each point sits. At rest every one of them
+ * sits exactly where the forearm bone does (its inverse bind is the forearm's
+ * shifted by its own offset), so the mesh is unchanged until something turns
+ * them; the retargeter then turns each by its share of the forearm's roll.
+ * Returns how many bones it added.
+ */
+function addForearmTwist(root, count = 3) {
+  let mesh = null;
+  root.traverse((o) => { if (o.isSkinnedMesh && !mesh) mesh = o; });
+  if (!mesh || !mesh.skeleton) return 0;
+  const geo = mesh.geometry;
+  const pos = geo.attributes.position, idx = geo.attributes.skinIndex, wt = geo.attributes.skinWeight;
+  if (!pos || !idx || !wt || pos.isInterleavedBufferAttribute || idx.isInterleavedBufferAttribute
+      || wt.isInterleavedBufferAttribute || wt.normalized || !(wt.array instanceof Float32Array)
+      || pos.itemSize !== 3 || idx.itemSize !== 4 || wt.itemSize !== 4) return 0;
+  const old = mesh.skeleton;
+  const bones = old.bones.slice();
+  const inverses = old.boneInverses.map((x) => x.clone());
+  const find = (name) => bones.findIndex((b) => b.name === name);
+  const inMesh = (i) => new THREE.Vector3()
+    .setFromMatrixPosition(new THREE.Matrix4().copy(inverses[i]).invert())
+    .applyMatrix4(mesh.bindMatrixInverse);
+  const I = idx.array, W = wt.array, P = pos.array;
+  const v = new THREE.Vector3();
+  let added = 0;
+  for (const side of ['Left', 'Right']) {
+    const iF = find(`${side}ForeArm`), iH = find(`${side}Hand`);
+    if (iF < 0 || iH < 0 || bones[iH].parent !== bones[iF]) continue;
+    const F = bones[iF], H = bones[iH];
+    const elbow = inMesh(iF), span = inMesh(iH).sub(elbow), reach = span.lengthSq();
+    if (reach < 1e-12) continue;
+    const station = [iF];
+    for (let k = 1; k <= count; k++) {
+      const t = new THREE.Bone();
+      t.name = `${side}ForeArmTwist${k}`;
+      t.position.copy(H.position).multiplyScalar(k / (count + 1));
+      F.add(t);
+      t.updateMatrix();
+      bones.push(t);
+      inverses.push(new THREE.Matrix4().copy(t.matrix).invert().multiply(inverses[iF]));
+      station.push(bones.length - 1);
+      added += 1;
+    }
+    for (let i = 0; i < pos.count; i++) {
+      let slot = -1;
+      for (let k = 0; k < 4; k++) if (I[4 * i + k] === iF && W[4 * i + k] > 0) { slot = k; break; }
+      if (slot < 0) continue;
+      v.set(P[3 * i], P[3 * i + 1], P[3 * i + 2]).sub(elbow);
+      const s = Math.min(Math.max(v.dot(span) / reach, 0), 1) * (count + 1);   // in stations
+      const a = Math.min(Math.floor(s), count);
+      const frac = a === count ? 0 : s - a;
+      const w = W[4 * i + slot];
+      const inf = [];
+      for (let k = 0; k < 4; k++) if (k !== slot && W[4 * i + k] > 0) inf.push([I[4 * i + k], W[4 * i + k]]);
+      inf.push([station[a], w * (1 - frac)]);
+      if (frac > 0) inf.push([station[a + 1], w * frac]);
+      inf.sort((x, y) => y[1] - x[1]);
+      const top = inf.slice(0, 4);
+      const total = top.reduce((sum, x) => sum + x[1], 0) || 1;
+      for (let k = 0; k < 4; k++) {
+        I[4 * i + k] = k < top.length ? top[k][0] : 0;
+        W[4 * i + k] = k < top.length ? top[k][1] / total : 0;
+      }
+    }
+  }
+  if (!added) return 0;
+  idx.needsUpdate = true;
+  wt.needsUpdate = true;
+  mesh.bind(new THREE.Skeleton(bones, inverses), mesh.bindMatrix);
+  old.dispose();
+  return added;
+}
+
 /** The character the site shows until a visitor loads their own, ready to be posed. */
 export async function loadMannequin() {
   const res = await fetch(new URL('./assets/mannequin.glb', import.meta.url));
   if (!res.ok) throw new Error(`The mannequin could not be loaded (${res.status}).`);
-  return new Retargeter(await parseGltf(await res.arrayBuffer()));
+  const model = await parseGltf(await res.arrayBuffer());
+  addForearmTwist(model);
+  return new Retargeter(model);
 }

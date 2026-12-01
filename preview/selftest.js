@@ -243,11 +243,27 @@ export function selfTest(motions) {
     rt.apply(new Pose());
     const twistAtRest = rt.twists.reduce((w, t) =>
       Math.max(w, THREE.MathUtils.radToDeg(t.bone.quaternion.angleTo(t.rest))), 0);
+    // A rig with twist bones hands all of a forearm's roll down to them and the
+    // reference (which has none) keeps half on the forearm, by design. Compare
+    // the two under the same rule, and check the rule itself separately below.
+    ref.forearms.forEach((f, i) => { if (rt.forearms[i]) f.keep = rt.forearms[i].keep; });
+    const forearmTwisted = rt.forearms.length > 0 && rt.forearms.every((f) => f.keep === 0);
+    // In the neutral pose just applied: how the forearm sits on its upper arm,
+    // and the forearm's own length, in the forearm's own frame.
+    const elbowRest = {};
+    for (const side of ['left', 'right']) {
+      const U = rt.map[`${side}UpperArm`], L = rt.map[`${side}LowerArm`], H = rt.map[CHILD[`${side}LowerArm`]];
+      if (!U || !L || !H) continue;
+      const qL = L.getWorldQuaternion(new THREE.Quaternion());
+      elbowRest[side] = [U, L, U.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(qL),
+        wp(H).sub(wp(L)).applyQuaternion(qL.clone().invert()).normalize()];
+    }
     const pa = probe(rt);
     const pb = probe(ref);
     const tip = (r, p, j) => wp(r.map[j]).add(
       p[j].arm.clone().applyQuaternion(r.map[j].getWorldQuaternion(new THREE.Quaternion()).multiply(p[j].rest)));
-    let maxPos = 0, maxAngle = 0, maxRoll = 0, lowest = Infinity;
+    let maxPos = 0, maxAngle = 0, maxRoll = 0, lowest = Infinity, elbowRoll = 0;
+    const rel = new THREE.Quaternion(), axis = new THREE.Vector3();
     for (const m of motions) {
       for (let i = 0; i < 16; i++) {
         sampleMotion(m, (m.duration * (i + 0.5)) / 16, pose);
@@ -255,6 +271,19 @@ export function selfTest(motions) {
         ref.apply(pose);
         rt.group.updateMatrixWorld(true);
         ref.group.updateMatrixWorld(true);
+        // with twist bones, an elbow bends and never rolls: the forearm, seen
+        // from its upper arm, may turn only about an axis across it
+        if (forearmTwisted) {
+          for (const [U, L, rest0, along] of Object.values(elbowRest)) {
+            // how the forearm has turned on its upper arm since the neutral pose, in its own frame
+            rel.copy(rest0).invert().multiply(U.getWorldQuaternion(new THREE.Quaternion()).invert()
+              .multiply(L.getWorldQuaternion(new THREE.Quaternion())));
+            axis.copy(along);
+            const d = axis.x * rel.x + axis.y * rel.y + axis.z * rel.z;
+            const tw = new THREE.Quaternion(axis.x * d, axis.y * d, axis.z * d, rel.w).normalize();
+            elbowRoll = Math.max(elbowRoll, THREE.MathUtils.radToDeg(2 * Math.acos(Math.min(1, Math.abs(tw.w)))));
+          }
+        }
         for (const j of c.opts.hands ? JOINTS : BODY) {
           if (!ref.map[j] || !(rt.map[j] || expected[j])) continue;
           const p = wp(rt.map[j] || expected[j]);
@@ -277,9 +306,10 @@ export function selfTest(motions) {
       id: c.id,
       // 8 mm at the end of a 25 cm arm is under 2 degrees of roll
       ok: wrong.length === 0 && maxAngle < 0.2 && maxPos < posLimit && maxRoll < 0.008 && (!hands || hands.ok)
-        && twistAtRest < 0.01 && rt.twists.length === (c.twists ?? rt.twists.length),
+        && twistAtRest < 0.01 && rt.twists.length === (c.twists ?? rt.twists.length) && elbowRoll < 0.5,
       twistBones: rt.twists.length,
       twistAtRestDeg: +twistAtRest.toFixed(4),
+      ...(forearmTwisted ? { elbowRollDeg: +elbowRoll.toFixed(3) } : {}),
       matched: `${BODY.length - wrong.length}/${BODY.length}`,
       wrong,
       ...(hands ? { hands } : {}),

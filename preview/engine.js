@@ -529,6 +529,9 @@ const _v2 = new THREE.Vector3();
 const _q1 = new THREE.Quaternion();
 const _q2 = new THREE.Quaternion();
 const _q3 = new THREE.Quaternion();
+const _q4 = new THREE.Quaternion();
+const _q5 = new THREE.Quaternion();
+const _q6 = new THREE.Quaternion();
 const _m = new THREE.Matrix4();
 const _box = new THREE.Box3();
 
@@ -834,6 +837,28 @@ export class Retargeter {
       };
       walk(L, 0);
     }
+
+    // Forearms. A capture keeps a forearm's turn (palm up, palm down) on the
+    // forearm bone itself, so a rig that copies it rolls the whole forearm at
+    // the elbow and the skin there wrings: on the house mannequin, a straight
+    // arm with the palm turned over showed 110 to 140 degrees of it. An elbow
+    // is a hinge; a forearm turns along its length, from nothing at the elbow
+    // to all of it at the wrist. So the forearm bone keeps its bend and none
+    // of its roll, and the roll is handed down to the wrist (the hand is posed
+    // in world space, so it is where the capture says either way), where the
+    // twist bones spread it back along the forearm. A rig without twist bones
+    // has nowhere to spread it, and there the forearm keeps half, so neither
+    // end takes the whole of it.
+    const twisted = new Set(this.twists.map((t) => t.limb));
+    this.forearms = [];
+    for (const side of ['left', 'right']) {
+      const U = `${side}UpperArm`, L = `${side}LowerArm`;
+      if (!m[U] || !m[L] || at.get(m[L]) === undefined) continue;
+      this.forearms.push({
+        upper: INDEX[U], lower: INDEX[L], axis: new THREE.Vector3(...ALIGN[L]),
+        keep: twisted.has(at.get(m[L])) ? 0 : 0.5, out: new THREE.Quaternion(),
+      });
+    }
   }
 
   /** Put the character back in its rest pose. */
@@ -847,11 +872,24 @@ export class Retargeter {
   /** Pose the character from a sampled motion pose. */
   apply(pose) {
     const nodes = this.nodes;
+    const fore = this._fore || (this._fore = new Map());
+    fore.clear();
+    for (const f of this.forearms) {
+      if (!pose.present[f.upper] || !pose.present[f.lower]) continue;
+      // the forearm as its upper arm sees it, split into bend and roll about its own length
+      const rel = _q4.copy(pose.quats[f.upper]).invert().multiply(pose.quats[f.lower]);
+      const d = f.axis.x * rel.x + f.axis.y * rel.y + f.axis.z * rel.z;
+      const roll = _q5.set(f.axis.x * d, f.axis.y * d, f.axis.z * d, rel.w);
+      if (roll.lengthSq() < 1e-12) roll.identity(); else roll.normalize();
+      const bend = rel.multiply(_q6.copy(roll).invert());
+      f.out.copy(pose.quats[f.upper]).multiply(bend).multiply(_q6.identity().slerp(roll, f.keep));
+      fore.set(f.lower, f.out);
+    }
     for (let i = 0; i < nodes.length; i++) {
       const n = nodes[i];
       const pw = n.parent < 0 ? this.hipsParentQuat : nodes[n.parent].world;
       if (n.joint >= 0 && pose.present[n.joint]) {
-        n.world.copy(pose.quats[n.joint]).multiply(n.neutral);
+        n.world.copy(fore.get(n.joint) || pose.quats[n.joint]).multiply(n.neutral);
         n.o.quaternion.copy(_q1.copy(pw).invert()).multiply(n.world);
       } else {
         n.o.quaternion.copy(n.local);
