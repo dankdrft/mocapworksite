@@ -36,13 +36,19 @@ create table if not exists public.custom_requests (
   project_type text not null default '' check (char_length(project_type) <= 60),
   budget_range text not null default '' check (char_length(budget_range) <= 60),
   details      text not null default '' check (char_length(details) <= 5000),
-  handled_at   timestamptz
+  handled_at   timestamptz,
+  notified_at  timestamptz,      -- when it was emailed to staff
+  notify_error text              -- why the email did not go, if it did not
 );
+-- for a table made before the email columns existed
+alter table public.custom_requests add column if not exists notified_at timestamptz;
+alter table public.custom_requests add column if not exists notify_error text;
 alter table public.custom_requests enable row level security;
 
 drop policy if exists "anyone can send a request" on public.custom_requests;
 create policy "anyone can send a request" on public.custom_requests
-  for insert to anon, authenticated with check (handled_at is null);
+  for insert to anon, authenticated
+  with check (handled_at is null and notified_at is null and notify_error is null);
 drop policy if exists "staff read requests" on public.custom_requests;
 create policy "staff read requests" on public.custom_requests
   for select to authenticated using (public.is_staff());
@@ -52,3 +58,30 @@ create policy "staff change requests" on public.custom_requests
 drop policy if exists "staff remove requests" on public.custom_requests;
 create policy "staff remove requests" on public.custom_requests
   for delete to authenticated using (public.is_staff());
+
+-- ---------------------------------------------- email each request in ---
+-- Once a request is saved, the database calls the notify-request edge
+-- function with the new row's id, and that function emails the request to the
+-- address in its NOTIFY_TO setting (see supabase/functions/notify-request).
+-- The call goes out after the save and cannot undo it. If the function is not
+-- deployed yet, or the mail fails, the request is still here and on the staff
+-- page.
+create extension if not exists pg_net with schema extensions;
+
+create or replace function public.email_new_request() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  begin
+    perform net.http_post(
+      url  := 'https://xvrhovcrxqgxjgiluwlu.supabase.co/functions/v1/notify-request',
+      body := jsonb_build_object('id', new.id)
+    );
+  exception when others then
+    null;   -- a mail problem must never stop a request being saved
+  end;
+  return new;
+end $$;
+
+drop trigger if exists custom_requests_email on public.custom_requests;
+create trigger custom_requests_email after insert on public.custom_requests
+  for each row execute function public.email_new_request();

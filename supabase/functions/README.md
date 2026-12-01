@@ -97,3 +97,31 @@ packs. It is not enough to sell anything, for two reasons:
   written to be safe to run twice. That matters and is worth testing on
   purpose rather than hoping.
 - The npm versions pinned in the imports are ones I believe exist. Check them.
+
+# The contact form email: `notify-request`
+
+Separate from the store. The home page's custom-capture form (the footer's
+"Contact" link) saves a row in `custom_requests`. A trigger in
+`supabase/site_forms.sql` then calls `notify-request` with the row's id, and it
+emails the request to the address in `NOTIFY_TO`. Hitting reply answers the
+visitor. If anything fails, the request is still saved and on the staff page,
+and `notify_error` on the row says why.
+
+To switch it on:
+
+1. Make a Resend account at resend.com and create an API key. If the account
+   is made with the address the mail should go to, it works at once from
+   Resend's test sender. To send from mocapwork.com instead, verify the domain
+   in Resend and set `NOTIFY_FROM` (below).
+2. In Supabase, Edge Functions > Secrets, add `RESEND_API_KEY` and `NOTIFY_TO`
+   (and `NOTIFY_FROM` if the domain is verified).
+3. Deploy the function with JWT verification off: either
+   `supabase functions deploy notify-request --no-verify-jwt`, or Edge
+   Functions > Deploy a new function > Via editor, name it `notify-request`,
+   paste `notify-request/index.ts`, and untick JWT verification.
+4. Run `supabase/site_forms.sql` again in the SQL editor. It adds the two
+   columns and the trigger, and is safe to rerun.
+5. Send a test from the home page form.
+
+Check it: `node supabase/functions/notify-request/notify.test.mjs` (add
+`--html` to write the email out and open it).

@@ -6,7 +6,7 @@ The website for MocapWork, a marketplace of studio-captured motion capture anima
 
 The site is static: plain HTML, CSS and JavaScript, with no build step.
 
-- **Home page** (`index.html`): pre-launch page. The figure behind the headline plays a real capture live, and a small window changes which one. The waitlist and custom-capture forms save to Supabase.
+- **Home page** (`index.html`): pre-launch page. The figure behind the headline plays a real capture live, and a small window changes which one. The waitlist and custom-capture forms save to Supabase, and each custom request is also emailed to staff once `supabase/functions/notify-request` is set up (steps in `supabase/functions/README.md`).
 - **Live preview** (`preview/`): visitors load their own rigged character and watch MocapWork animations on it. It plays reduced "preview-grade" motion, never the product files, and has no export.
 - **Staff page** (`staff/`): sign-in only. Staff queue a customer's takes for cleaning, send download links, and read the waitlist and custom requests.
 
