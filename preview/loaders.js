@@ -203,11 +203,101 @@ function addArmTwist(root, count = 3) {
   return added;
 }
 
+/**
+ * Give the mannequin's shoulders a cap bone, the corrective a game rig carries
+ * over the joint, so an arm lifted overhead does not crush the shoulder.
+ *
+ * The skin over the joint went from the chest to the upper arm within a few
+ * centimetres, so with the arm up it folded in one sharp step: the round of the
+ * shoulder caved in and the arm pinched where it meets the chest. The cap bone
+ * sits on the shoulder joint, hangs from the collarbone and is turned half as far
+ * as the upper arm (the retargeter does that), and the skin within `reach` of the
+ * joint (as a share of the upper arm's length) is handed to it: most of it right
+ * at the joint, less and less further off. The bend is then taken in two steps.
+ * At rest the cap sits exactly where the upper arm bone does, so the mesh is
+ * unchanged until the arm moves. Returns how many bones it added.
+ */
+function addShoulderCap(root, reach = 0.55, most = 0.85) {
+  let mesh = null;
+  root.traverse((o) => { if (o.isSkinnedMesh && !mesh) mesh = o; });
+  if (!mesh || !mesh.skeleton) return 0;
+  const geo = mesh.geometry;
+  const pos = geo.attributes.position, idx = geo.attributes.skinIndex, wt = geo.attributes.skinWeight;
+  if (!pos || !idx || !wt || pos.isInterleavedBufferAttribute || idx.isInterleavedBufferAttribute
+      || wt.isInterleavedBufferAttribute || wt.normalized || !(wt.array instanceof Float32Array)
+      || pos.itemSize !== 3 || idx.itemSize !== 4 || wt.itemSize !== 4) return 0;
+  const old = mesh.skeleton;
+  const bones = old.bones.slice();
+  const inverses = old.boneInverses.map((x) => x.clone());
+  const find = (name) => bones.findIndex((b) => b.name === name);
+  const inMesh = (i) => new THREE.Vector3()
+    .setFromMatrixPosition(new THREE.Matrix4().copy(inverses[i]).invert())
+    .applyMatrix4(mesh.bindMatrixInverse);
+  const I = idx.array, W = wt.array, P = pos.array;
+  const v = new THREE.Vector3();
+  let added = 0;
+  for (const side of ['Left', 'Right']) {
+    const iC = find(`${side}Shoulder`), iA = find(`${side}Arm`), iE = find(`${side}ForeArm`);
+    if (iC < 0 || iA < 0 || iE < 0 || bones[iA].parent !== bones[iC]) continue;
+    const A = bones[iA];
+    const joint = inMesh(iA);
+    const along = inMesh(iE).sub(joint);
+    const far = reach * along.length();
+    if (far < 1e-6) continue;
+    // Only the top and the outside of the shoulder are handed over. The armpit and
+    // the chest under it close up well enough as they are, and folded when they
+    // were made to follow the cap (Party at 62.5 s, hands on the chest).
+    const iN = find('Neck'), iS = bones.indexOf(bones[iC].parent);
+    let up = null;
+    if (iN >= 0 && iS >= 0) {
+      along.normalize();
+      up = inMesh(iN).sub(inMesh(iS));
+      up.addScaledVector(along, -up.dot(along));
+      if (up.lengthSq() < 1e-12) up = null; else up.normalize();
+    }
+    const cap = new THREE.Bone();
+    cap.name = `${side}ShoulderCorrective`;       // "corrective": the bone matcher leaves helpers alone
+    cap.position.copy(A.position);
+    cap.quaternion.copy(A.quaternion);
+    cap.scale.copy(A.scale);
+    cap.userData.shoulderCap = true;
+    bones[iC].add(cap);
+    cap.updateMatrix();
+    bones.push(cap);
+    inverses.push(inverses[iA].clone());
+    const iCap = bones.length - 1;
+    added += 1;
+    for (let i = 0; i < pos.count; i++) {
+      const d = v.set(P[3 * i], P[3 * i + 1], P[3 * i + 2]).distanceTo(joint) / far;
+      if (d >= 1) continue;
+      let share = most * (1 - d * d) * (1 - d * d);         // most at the joint, none at `reach`
+      if (up) share *= THREE.MathUtils.smoothstep(v.sub(joint).dot(up) / far, -0.3, 0.05);   // none below the joint
+      if (share < 1e-4) continue;
+      const inf = [[iCap, share]];
+      for (let k = 0; k < 4; k++) if (W[4 * i + k] > 0) inf.push([I[4 * i + k], W[4 * i + k] * (1 - share)]);
+      inf.sort((x, y) => y[1] - x[1]);
+      const top = inf.slice(0, 4);
+      const total = top.reduce((sum, x) => sum + x[1], 0) || 1;
+      for (let k = 0; k < 4; k++) {
+        I[4 * i + k] = k < top.length ? top[k][0] : 0;
+        W[4 * i + k] = k < top.length ? top[k][1] / total : 0;
+      }
+    }
+  }
+  if (!added) return 0;
+  idx.needsUpdate = true;
+  wt.needsUpdate = true;
+  mesh.bind(new THREE.Skeleton(bones, inverses), mesh.bindMatrix);
+  old.dispose();
+  return added;
+}
+
 /** The character the site shows until a visitor loads their own, ready to be posed. */
 export async function loadMannequin() {
   const res = await fetch(new URL('./assets/mannequin.glb', import.meta.url));
   if (!res.ok) throw new Error(`The mannequin could not be loaded (${res.status}).`);
   const model = await parseGltf(await res.arrayBuffer());
   addArmTwist(model);
+  addShoulderCap(model);
   return new Retargeter(model);
 }

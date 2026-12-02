@@ -875,10 +875,25 @@ export class Retargeter {
       if (!b || !m[S] || at.get(b) === undefined) continue;
       const tw = b.children.filter((c) => c.isBone && c.userData && c.userData.upperTwist > 0);
       if (!tw.length) continue;
+      // The roll is measured from the rest pose, the arm straight out to the side:
+      // the swing left on the bone is then the shortest turn from the pose the skin
+      // was made in, so nothing is wrung at the shoulder with the arm overhead, at
+      // the side or reaching forward. (Measured from the arm held forward instead,
+      // an arm straight up or straight down kept a quarter turn at the shoulder.)
+      // That split breaks down where the arm points opposite to its rest direction,
+      // in through the chest, and an arm across the body comes near it (Party at
+      // 17.2 s: the upper arm jumped 48 degrees in a frame). So the roll is taken
+      // off in full only out to a little past square to the rest direction, and
+      // less and less from there to none at 53 degrees from that point, where the
+      // bone is posed as the capture has it.
+      // The shoulder's cap bone (addShoulderCap in loaders.js) is turned half as far
+      // as the upper arm, so the skin over the joint bends in two steps.
+      const cap = m[S].children.find((c) => c.isBone && c.userData && c.userData.shoulderCap);
       this.uppers.push({
         shoulder: INDEX[S], upper: INDEX[U], axis: new THREE.Vector3(...ALIGN[U]), neutral: neutral[U].clone(),
         out: new THREE.Quaternion(), roll: new THREE.Quaternion(), active: false,
         bones: tw.map((t) => ({ bone: t, share: t.userData.upperTwist, rest: t.quaternion.clone() })),
+        cap: cap || null, capIn: neutral[S].clone().invert(),
       });
     }
   }
@@ -899,13 +914,18 @@ export class Retargeter {
     for (const u of this.uppers) {
       u.active = !!(pose.present[u.shoulder] && pose.present[u.upper]);
       if (!u.active) continue;
-      // the upper arm as its shoulder sees it, split into swing and roll about its own length
+      // the upper arm as its shoulder sees it, split into the shortest swing from
+      // its rest direction and the roll about its own length
       const rel = _q4.copy(pose.quats[u.shoulder]).invert().multiply(pose.quats[u.upper]);
       const d = u.axis.x * rel.x + u.axis.y * rel.y + u.axis.z * rel.z;
-      u.roll.set(u.axis.x * d, u.axis.y * d, u.axis.z * d, rel.w);
-      if (u.roll.lengthSq() < 1e-12) u.roll.identity(); else u.roll.normalize();
-      const swing = rel.multiply(_q5.copy(u.roll).invert());
-      u.out.copy(pose.quats[u.shoulder]).multiply(swing);
+      _q5.set(u.axis.x * d, u.axis.y * d, u.axis.z * d, rel.w);
+      if (_q5.lengthSq() < 1e-12) _q5.identity(); else _q5.normalize();
+      // how much of that roll to take off: all of it, fading to none near the
+      // direction the split cannot handle
+      const facing = _v1.copy(u.axis).applyQuaternion(rel).dot(u.axis);   // 1 at rest, -1 pointing in through the chest
+      const part = THREE.MathUtils.smoothstep(facing, -0.6, -0.1);
+      u.roll.identity().slerp(_q5, part);
+      u.out.copy(pose.quats[u.upper]).multiply(_q6.copy(u.roll).invert());
       fore.set(u.upper, u.out);
     }
     for (const f of this.forearms) {
@@ -944,6 +964,11 @@ export class Retargeter {
       // the roll taken off the upper arm, turned from the rest-pose frame into the bone's own
       _q1.copy(u.neutral).invert().multiply(u.roll).multiply(u.neutral);
       for (const t of u.bones) t.bone.quaternion.copy(_q2.identity().slerp(_q1, t.share)).multiply(t.rest);
+      if (u.cap) {
+        // half of the upper arm's turn from rest, as its shoulder sees it
+        _q1.copy(pose.quats[u.shoulder]).invert().multiply(u.out);
+        u.cap.quaternion.copy(u.capIn).multiply(_q2.identity().slerp(_q1, 0.5)).multiply(u.neutral);
+      }
     }
     _v1.copy(pose.pos).multiplyScalar(this.leg);
     _v1.y += this.ankle;
