@@ -453,6 +453,60 @@
   "title": "Art gallery walk \u00b7 B"
  },
  {
+  "id": "camera01",
+  "name": "camera01",
+  "file": "camera01.json",
+  "duration": 45.85,
+  "pair": "camera918",
+  "part": "A",
+  "title": "Camera A"
+ },
+ {
+  "id": "camera02",
+  "name": "camera02",
+  "file": "camera02.json",
+  "duration": 45.85,
+  "pair": "camera918",
+  "part": "B",
+  "title": "Camera B"
+ },
+ {
+  "id": "childlook01",
+  "name": "childlook01",
+  "file": "childlook01.json",
+  "duration": 53.2,
+  "pair": "childlook1065",
+  "part": "A",
+  "title": "Child Look A"
+ },
+ {
+  "id": "childlook02",
+  "name": "childlook02",
+  "file": "childlook02.json",
+  "duration": 53.2,
+  "pair": "childlook1065",
+  "part": "B",
+  "title": "Child Look B"
+ },
+ {
+  "id": "cross01",
+  "name": "cross01",
+  "file": "cross01.json",
+  "duration": 29.6,
+  "pair": "crossscene",
+  "part": "A",
+  "title": "Cross Female"
+ },
+ {
+  "id": "idle01",
+  "name": "idle01",
+  "file": "idle01.json",
+  "duration": 29.6,
+  "pair": "crossscene",
+  "part": "B",
+  "title": "Male Idle 2"
+ },
+ {
   "id": "dance01",
   "name": "dance01",
   "file": "dance01.json",
@@ -507,6 +561,24 @@
   "title": "Dance together \u00b7 B"
  },
  {
+  "id": "darts01",
+  "name": "darts01",
+  "file": "darts01.json",
+  "duration": 65.15,
+  "pair": "darts1304",
+  "part": "A",
+  "title": "Darts \u00b7 A"
+ },
+ {
+  "id": "darts02",
+  "name": "darts02",
+  "file": "darts02.json",
+  "duration": 65.15,
+  "pair": "darts1304",
+  "part": "B",
+  "title": "Darts \u00b7 B"
+ },
+ {
   "id": "feelingit01",
   "name": "feelingit01",
   "file": "feelingit01.json",
@@ -532,11 +604,36 @@
   "title": "Fist pump \u00b7 B"
  },
  {
+  "id": "getup01",
+  "name": "getup01",
+  "file": "getup01.json",
+  "duration": 34.15,
+  "pair": "getup684",
+  "part": "A",
+  "title": "Get Up A"
+ },
+ {
+  "id": "getup02",
+  "name": "getup02",
+  "file": "getup02.json",
+  "duration": 34.15,
+  "pair": "getup684",
+  "part": "B",
+  "title": "Get Up B"
+ },
+ {
   "id": "groove01",
   "name": "groove01",
   "file": "groove01.json",
   "duration": 39.45,
   "title": "Groove"
+ },
+ {
+  "id": "idle02",
+  "name": "idle02",
+  "file": "idle02.json",
+  "duration": 32.7,
+  "title": "Female Idle 2"
  },
  {
   "id": "MocapList01a",
@@ -625,11 +722,65 @@
   "title": "Phone"
  },
  {
+  "id": "purple01",
+  "name": "purple01",
+  "file": "purple01.json",
+  "duration": 54.7,
+  "pair": "purple1095",
+  "part": "A",
+  "title": "Purple 01 \u00b7 A"
+ },
+ {
+  "id": "purple02",
+  "name": "purple02",
+  "file": "purple02.json",
+  "duration": 54.7,
+  "pair": "purple1095",
+  "part": "B",
+  "title": "Purple 01 \u00b7 B"
+ },
+ {
+  "id": "purple03",
+  "name": "purple03",
+  "file": "purple03.json",
+  "duration": 55.1,
+  "pair": "purple1103",
+  "part": "A",
+  "title": "Purple 03 \u00b7 A"
+ },
+ {
+  "id": "purple04",
+  "name": "purple04",
+  "file": "purple04.json",
+  "duration": 55.1,
+  "pair": "purple1103",
+  "part": "B",
+  "title": "Purple 03 \u00b7 B"
+ },
+ {
   "id": "samnoesgoes",
   "name": "samnoesgoes",
   "file": "samnoesgoes.json",
   "duration": 15.85,
   "title": "Sam noes goes"
+ },
+ {
+  "id": "scope01",
+  "name": "scope01",
+  "file": "scope01.json",
+  "duration": 41.95,
+  "pair": "scope840",
+  "part": "A",
+  "title": "Scope \u00b7 A"
+ },
+ {
+  "id": "scope02",
+  "name": "scope02",
+  "file": "scope02.json",
+  "duration": 41.95,
+  "pair": "scope840",
+  "part": "B",
+  "title": "Scope \u00b7 B"
  },
  {
   "id": "secarrest01",
@@ -723,6 +874,67 @@
   "file": "serialkiller.json",
   "duration": 109.25,
   "title": "Serial killer"
+ },
+ {
+  "id": "sitchat01",
+  "name": "sitchat01",
+  "file": "sitchat01.json",
+  "duration": 45.65,
+  "pair": "sitchat914",
+  "part": "A",
+  "title": "Chat A"
+ },
+ {
+  "id": "sitchat02",
+  "name": "sitchat02",
+  "file": "sitchat02.json",
+  "duration": 45.65,
+  "pair": "sitchat914",
+  "part": "B",
+  "title": "Chat B"
+ },
+ {
+  "id": "sketch01",
+  "name": "sketch01",
+  "file": "sketch01.json",
+  "duration": 56.85,
+  "pair": "sketch1138",
+  "part": "A",
+  "title": "Sketch A"
+ },
+ {
+  "id": "sketch02",
+  "name": "sketch02",
+  "file": "sketch02.json",
+  "duration": 56.85,
+  "pair": "sketch1138",
+  "part": "B",
+  "title": "Sketch B"
+ },
+ {
+  "id": "standidle01",
+  "name": "standidle01",
+  "file": "standidle01.json",
+  "duration": 33.8,
+  "pair": "standidle677",
+  "part": "A",
+  "title": "Stand Idle A"
+ },
+ {
+  "id": "standidle02",
+  "name": "standidle02",
+  "file": "standidle02.json",
+  "duration": 33.8,
+  "pair": "standidle677",
+  "part": "B",
+  "title": "Stand Idle B"
+ },
+ {
+  "id": "standidle03",
+  "name": "standidle03",
+  "file": "standidle03.json",
+  "duration": 26.85,
+  "title": "Stand Idle Female"
  },
  {
   "id": "sway02",
