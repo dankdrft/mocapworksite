@@ -300,8 +300,36 @@ footer{padding:60px 0 34px}
 .stage-panel{height:clamp(320px,52vh,560px);margin:0 0 .5em;border:1px solid var(--line);background:linear-gradient(180deg,var(--surface) 0%,var(--ink) 100%);position:relative;touch-action:none}
 .stage-panel canvas{display:block;width:100%;height:100%}
 .stage-note{color:var(--text-3);font-family:var(--mono);font-size:12px;margin:0 0 2em}
-.doc-main li .play{display:inline-flex;align-items:center;gap:.5em;background:transparent;border:1px solid var(--line-2);color:var(--text-2);font-family:var(--mono);font-size:11px;letter-spacing:.1em;text-transform:uppercase;padding:.42em .75em;cursor:pointer}
+/* A list of thirty scenes has to read as a list. The control is a 28px square that gets
+   out of the way; only the one playing is lime, and clicking it again pauses. */
+.doc-main li .play{flex:0 0 auto;width:28px;height:28px;padding:0;display:inline-grid;place-items:center;background:transparent;border:1px solid var(--line-2);color:var(--text-3);cursor:pointer}
 .doc-main li .play:hover{border-color:var(--accent);color:var(--accent)}
-.doc-main li .play.on{border-color:var(--accent);color:var(--ink);background:var(--accent)}
-.doc-main li .play .tri{width:0;height:0;border-left:6px solid currentColor;border-top:4px solid transparent;border-bottom:4px solid transparent}
-@media (max-width:600px){.doc-main li{gap:.5em}.doc-main li .play{order:-1}}
+.doc-main li .play.on{border-color:var(--accent);background:var(--accent);color:var(--ink)}
+.doc-main li .play .gl{width:0;height:0;border-left:8px solid currentColor;border-top:5px solid transparent;border-bottom:5px solid transparent;margin-left:2px}
+.doc-main li .play.on:not(.paused) .gl{width:9px;height:10px;border:0;margin:0;background:
+  linear-gradient(currentColor,currentColor) 0 0/3px 10px no-repeat,
+  linear-gradient(currentColor,currentColor) 6px 0/3px 10px no-repeat}
+.doc-main li.playing a{color:var(--accent)}
+.doc-main li.playing{background:linear-gradient(90deg,rgba(163,230,53,.07),transparent 60%);box-shadow:inset 2px 0 0 var(--accent)}
+.doc-main li.playing .mono{color:var(--text-2)}
+
+/* ---- the library: watch it, tick it ----------------------------------- */
+.doc-main ul.library li{flex-wrap:wrap;padding:.6em 0 .6em .2em}
+.doc-main ul.library .quiet{color:var(--text-3)}
+.doc-main ul.library .inside{flex-basis:100%;color:var(--text-3);font-size:12.5px;padding-left:4.4em;margin-top:.15em}
+.doc-main li.picked{background:linear-gradient(90deg,rgba(163,230,53,.10),transparent 70%)}
+.pick{flex:0 0 auto;display:inline-grid;place-items:center;width:28px;height:28px;cursor:pointer}
+.pick input{position:absolute;opacity:0;width:0;height:0}
+.pick span{width:17px;height:17px;border:1px solid var(--line-2);display:block;position:relative}
+.pick:hover span{border-color:var(--accent)}
+.pick input:focus-visible+span{outline:2px solid var(--accent);outline-offset:2px}
+.pick input:checked+span{background:var(--accent);border-color:var(--accent)}
+.pick input:checked+span::after{content:"";position:absolute;left:5px;top:1px;width:5px;height:10px;border:solid var(--ink);border-width:0 2px 2px 0;transform:rotate(42deg)}
+.cart-bar[hidden]{display:none}   /* display:flex below would otherwise beat the attribute */
+.cart-bar{position:sticky;bottom:0;z-index:5;display:flex;gap:1em;align-items:center;flex-wrap:wrap;
+  border-top:1px solid var(--accent);background:var(--surface);padding:.9em var(--pad)}
+.cart-bar .total{color:var(--accent);font-size:16px}
+.cart-bar .quiet{color:var(--text-3);margin-left:auto}
+.cart-bar .btn{padding:.35em .8em;border:1px solid var(--line-2);background:transparent;color:var(--text-2);cursor:pointer;font-family:var(--mono);font-size:11px;letter-spacing:.1em;text-transform:uppercase}
+.cart-bar .btn:hover{border-color:var(--accent);color:var(--accent)}
+@media (max-width:600px){.doc-main ul.library .inside{padding-left:0}.cart-bar .quiet{margin-left:0;flex-basis:100%}}

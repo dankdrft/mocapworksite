@@ -77,10 +77,26 @@ async function start() {
   const rows = [...document.querySelectorAll('[data-clips]')];
   const own = (host.dataset.clips || '').split(/\s+/).filter(Boolean);
 
+  function mark(row) {
+    for (const r of rows) {
+      r.classList.toggle('on', r === row);
+      r.classList.remove('paused');
+      if (r.parentElement) r.parentElement.classList.toggle('playing', r === row);
+    }
+  }
+
   for (const row of rows) {
     row.addEventListener('click', (e) => {
       e.preventDefault();
-      for (const r of rows) r.classList.toggle('on', r === row);
+      // Clicking the one already playing pauses it, and clicking again resumes. Without this
+      // the control is a dead button on whichever row you are actually watching.
+      if (row.classList.contains('on')) {
+        const paused = stage.player.playing;
+        stage.player.playing = !paused;
+        row.classList.toggle('paused', paused);
+        return;
+      }
+      mark(row);
       play(row.dataset.clips.split(/\s+/), row.dataset.title || '');
       host.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     });
@@ -89,7 +105,7 @@ async function start() {
   if (own.length) {
     await play(own, host.dataset.title || '');
   } else if (rows.length) {
-    rows[0].classList.add('on');
+    mark(rows[0]);
     await play(rows[0].dataset.clips.split(/\s+/), rows[0].dataset.title || '');
   }
   wide.addEventListener('change', layout);

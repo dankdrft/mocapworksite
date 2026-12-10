@@ -51,7 +51,7 @@ def money(cents):
     return f"{cents / 100:,.2f}"
 
 
-def page(title, description, path, body, ld=None, extra_head="", scripts=""):
+def page(title, description, path, body, ld=None, extra_head="", scripts="", body_attrs=""):
     """One page. path is the URL path, e.g. /packs/gallery/."""
     url = BASE + path
     blocks = ""
@@ -75,7 +75,7 @@ def page(title, description, path, body, ld=None, extra_head="", scripts=""):
   <meta name="theme-color" content="#0B0B0B" />
   <link rel="stylesheet" href="/assets/site.css" />{extra_head}{blocks}
 </head>
-<body class="doc">
+<body class="doc"{body_attrs}>
   <header class="doc-top"><a href="/">{BRAND}</a></header>
   <main class="doc-main">
 {body}
@@ -132,8 +132,9 @@ def pack_body(pack):
     pairs = sum(1 for s in scenes if s["performers"] > 1)
     rows = "".join(
         f'      <li><button type="button" class="play" data-clips="'
-        f'{esc(" ".join(c["id"] for c in s["clips"]))}" data-title="{esc(s["title"])}">'
-        f'<span class="tri" aria-hidden="true"></span>Play</button>'
+        f'{esc(" ".join(c["id"] for c in s["clips"]))}" data-title="{esc(s["title"])}" '
+        f'aria-label="Play {esc(s["title"])}">'
+        f'<span class="gl" aria-hidden="true"></span></button>'
         f'<a href="/scenes/{esc(s["slug"])}/">{esc(s["title"])}</a> '
         f'<span class="mono">{s["seconds"]:.1f}s</span>'
         f'{" &middot; two performers" if s["performers"] > 1 else ""}</li>\n' for s in scenes)
@@ -149,6 +150,58 @@ def pack_body(pack):
       <ul>
 {rows}      </ul>
     </article>
+"""
+
+
+def library_body(packs, price_cents):
+    """Every scene for sale, in one alphabetical list you can watch and tick.
+
+    Scenes, not single files: the list names both animations inside a two-performer recording
+    but puts one checkbox on the pair, because half a conversation is not a thing anyone wants
+    to buy and store.sql has a view whose whole job is catching that mistake.
+    """
+    scenes = sorted((s for p in packs for s in p["scenes"]), key=lambda s: s["title"].lower())
+    by_slug = {p["slug"]: p for p in packs}
+    rows = []
+    for s in scenes:
+        # the file names they will actually download, not "A, B", which says nothing
+        inside = ", ".join(c["id"] for c in s["clips"])
+        pack = by_slug[s["pack"]]
+        rows.append(
+            f'      <li>'
+            f'<button type="button" class="play" data-clips="'
+            f'{esc(" ".join(c["id"] for c in s["clips"]))}" data-title="{esc(s["title"])}" '
+            f'aria-label="Play {esc(s["title"])}"><span class="gl" aria-hidden="true"></span></button>'
+            f'<label class="pick"><input type="checkbox" value="{esc(s["slug"])}" '
+            f'aria-label="Add {esc(s["title"])} to the basket" /><span></span></label>'
+            f'<a href="/scenes/{esc(s["slug"])}/">{esc(s["title"])}</a> '
+            f'<span class="mono">{s["seconds"]:.1f}s</span> '
+            f'<span class="mono quiet">{esc(pack["title"])}</span>'
+            f'{" &middot; two performers" if s["performers"] > 1 else ""}'
+            f'<span class="inside">{esc(inside)}</span>'
+            f'</li>\n')
+    total_clips = sum(len(s["clips"]) for s in scenes)
+    mins = sum(s["seconds"] for s in scenes) / 60
+    pairs = sum(1 for s in scenes if s["performers"] > 1)
+    return f"""    <article>
+      <p class="eyebrow mono">Library</p>
+      <h1>Every scene we sell</h1>
+      <p>{len(scenes)} scenes, {total_clips} animations, {mins:.0f} minutes. {pairs} of them
+         have two performers captured together, and both halves come with the scene.</p>
+{stage()}
+      <p>Press play on any row to watch it here, then tick it. A scene on its own is
+         ${price_cents / 100:,.2f}; the packs work out cheaper if you want the set.</p>
+      <h2>In alphabetical order</h2>
+      <ul class="library">
+{"".join(rows)}      </ul>
+    </article>
+    <div class="cart-bar" id="cart-bar" hidden>
+      <span class="mono" id="cart-count">0 scenes</span>
+      <span class="mono total" id="cart-total">$0.00</span>
+      <button type="button" class="btn" id="cart-clear">Clear</button>
+      <span class="mono quiet">Checkout is not live yet &mdash; this list is kept in your
+        browser.</span>
+    </div>
 """
 
 
@@ -207,6 +260,18 @@ def main():
                                    scene_body(s, pack), sld,
                                    extra_head=STAGE_HEAD, scripts=STAGE_TAIL)))
 
+    import json as _json
+    spec = _json.load(open(os.path.join(SITE, "tools", "packs.json"), encoding="utf-8"))
+    price = int(spec.get("scene_price_cents") or 0)
+    urls.append(write("/library/", page(
+        "Mocap library \u2014 every scene, alphabetical | " + BRAND,
+        "Every motion capture scene MocapWork sells, in one list you can watch in the browser. "
+        "Most are two performers captured together, and both halves come with the scene.",
+        "/library/", library_body([p for p in packs if p["scenes"]], price),
+        extra_head=STAGE_HEAD,
+        scripts=STAGE_TAIL + '\n  <script src="/assets/cart.js" defer></script>',
+        body_attrs=f' data-scene-price="{price}"')))
+
     # the hub
     live = [p for p in packs if p["scenes"]]
     rows = "".join(
@@ -215,6 +280,7 @@ def main():
         f'${money(p["price_cents"])}</li>\n' for p in live)
     hub = f"""    <article>
       <h1>Mocap packs</h1>
+      <p class="mono"><a href="/library/">Or browse every scene, alphabetically &rarr;</a></p>
       <p>Scenes captured on Vicon optical, solved in Shogun and cleaned, sold as packs.
          Most are two performers in the volume at once, so you get both halves of the
          scene rather than one actor pretending.</p>
