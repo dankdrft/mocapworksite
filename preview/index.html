@@ -87,6 +87,14 @@
   .btn.solid{background:var(--accent);border-color:var(--accent);color:#0B0B0B;font-weight:500}
   .btn.solid:hover{background:#B9F25A}
   #play{min-width:68px}
+  /* Only a recording with two performers shows this button, and the second
+     performer is the thing worth finding, so the offer is filled green instead
+     of sitting quietly among the greys. Once both are on the floor it joins the
+     ordinary family of lit controls. */
+  #both{min-width:62px;background:var(--accent);border-color:var(--accent);color:#0B0B0B;font-weight:500}
+  #both:hover{background:#B9F25A;border-color:#B9F25A;color:#0B0B0B}
+  #both.on{background:var(--ink);border-color:var(--accent);color:var(--accent);font-weight:400}
+  #both.on:hover{background:var(--ink);border-color:var(--accent);color:var(--accent)}
   .group{display:flex}
   .group .btn+.btn{border-left:0}
   .group .btn.on+.btn{border-left:0}
