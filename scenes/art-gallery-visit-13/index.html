@@ -14,6 +14,12 @@
   <meta name="twitter:card" content="summary" />
   <meta name="theme-color" content="#0B0B0B" />
   <link rel="stylesheet" href="/assets/site.css" />
+  <script type="importmap">
+  { "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.min.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+  } }
+  </script>
   <script type="application/ld+json">{
   "@context": "https://schema.org",
   "@type": "Product",
@@ -44,13 +50,17 @@
     <article>
       <p class="eyebrow mono">Gallery pack</p>
       <h1>Art gallery visit 13</h1>
+    <div class="stage-panel" id="scene-stage" data-clips="ArtGalleryMonday13a ArtGalleryMonday13b" data-title="Art gallery visit 13"></div>
+    <p class="stage-note mono" id="stage-note">Loading the capture…</p>
+
       <p><strong>Two performers, captured together.</strong> Both halves of the recording are included, exported one file each and synced to the frame. They are not two takes edited to look like a scene.</p>
       <p>2 files, 43.8 seconds in
          all. FBX, cleaned with Bonsai, with the cleaning report for every take.</p>
-      <p><a class="btn btn-solid" href="/preview/?motion=ArtGalleryMonday13a">Watch it in
-         the viewer</a></p>
-      <p>It loads on our own capture mannequin, in the suit it was shot in. You can drop your
-         own character in and watch the scene on that instead, before you buy anything.</p>
+      <p>That is our own capture mannequin, in the suit it was shot in. To watch the same
+         scene on <em>your</em> character, open it in the full viewer and drop in any rigged
+         humanoid you have &mdash; FBX, GLB, glTF or VRM.</p>
+      <p><a class="btn btn-solid" href="/preview/?motion=ArtGalleryMonday13a">Open in the
+         full viewer</a></p>
       <h2>What is in it</h2>
       <ul>
       <li><span class="mono">ArtGalleryMonday13a</span> Art gallery visit 13 · A <span class="mono">21.9s</span></li>
@@ -62,5 +72,6 @@
 
   </main>
   <footer class="doc-foot"><a href="/">Back to MocapWork</a></footer>
+  <script type="module" src="/preview/scene.js"></script>
 </body>
 </html>

@@ -14,6 +14,12 @@
   <meta name="twitter:card" content="summary" />
   <meta name="theme-color" content="#0B0B0B" />
   <link rel="stylesheet" href="/assets/site.css" />
+  <script type="importmap">
+  { "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.min.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+  } }
+  </script>
   <script type="application/ld+json">{
   "@context": "https://schema.org",
   "@type": "Product",
@@ -40,20 +46,24 @@
       <p class="eyebrow mono">Pack</p>
       <h1>Security</h1>
       <p>A guard on a door: idling, walking the line, challenging someone, drawing, and an arrest played by both sides.</p>
+    <div class="stage-panel" id="scene-stage"></div>
+    <p class="stage-note mono" id="stage-note">Loading the capture…</p>
+
       <p>5 scenes, 8 animations, 4.5 minutes.
          3 of the scenes have two performers captured together.
          $7.00.</p>
       <h2>Scenes</h2>
       <ul>
-      <li><a href="/scenes/security-arrest/">Security arrest</a> <span class="mono">59.8s</span> &middot; two performers</li>
-      <li><a href="/scenes/security-challenge/">Security challenge</a> <span class="mono">47.9s</span></li>
-      <li><a href="/scenes/security-gun-out/">Security gun out</a> <span class="mono">55.3s</span> &middot; two performers</li>
-      <li><a href="/scenes/security-idle/">Security idle</a> <span class="mono">63.3s</span> &middot; two performers</li>
-      <li><a href="/scenes/security-walk/">Security walk</a> <span class="mono">46.5s</span></li>
+      <li><button type="button" class="play" data-clips="secarrest01 secdraw02" data-title="Security arrest"><span class="tri" aria-hidden="true"></span>Play</button><a href="/scenes/security-arrest/">Security arrest</a> <span class="mono">59.8s</span> &middot; two performers</li>
+      <li><button type="button" class="play" data-clips="secchallenge02" data-title="Security challenge"><span class="tri" aria-hidden="true"></span>Play</button><a href="/scenes/security-challenge/">Security challenge</a> <span class="mono">47.9s</span></li>
+      <li><button type="button" class="play" data-clips="secgun01 secvosh01" data-title="Security gun out"><span class="tri" aria-hidden="true"></span>Play</button><a href="/scenes/security-gun-out/">Security gun out</a> <span class="mono">55.3s</span> &middot; two performers</li>
+      <li><button type="button" class="play" data-clips="secidle01 secidle02" data-title="Security idle"><span class="tri" aria-hidden="true"></span>Play</button><a href="/scenes/security-idle/">Security idle</a> <span class="mono">63.3s</span> &middot; two performers</li>
+      <li><button type="button" class="play" data-clips="secwalk02" data-title="Security walk"><span class="tri" aria-hidden="true"></span>Play</button><a href="/scenes/security-walk/">Security walk</a> <span class="mono">46.5s</span></li>
       </ul>
     </article>
 
   </main>
   <footer class="doc-foot"><a href="/">Back to MocapWork</a></footer>
+  <script type="module" src="/preview/scene.js"></script>
 </body>
 </html>

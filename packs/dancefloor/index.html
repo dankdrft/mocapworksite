@@ -14,6 +14,12 @@
   <meta name="twitter:card" content="summary" />
   <meta name="theme-color" content="#0B0B0B" />
   <link rel="stylesheet" href="/assets/site.css" />
+  <script type="importmap">
+  { "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.min.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+  } }
+  </script>
   <script type="application/ld+json">{
   "@context": "https://schema.org",
   "@type": "Product",
@@ -40,24 +46,28 @@
       <p class="eyebrow mono">Pack</p>
       <h1>Dancefloor</h1>
       <p>Club floor: dancing together, dragging a friend on, grooving, swaying, fist pumps and a selfie.</p>
+    <div class="stage-panel" id="scene-stage"></div>
+    <p class="stage-note mono" id="stage-note">Loading the capture…</p>
+
       <p>9 scenes, 14 animations, 9.9 minutes.
          5 of the scenes have two performers captured together.
          $9.00.</p>
       <h2>Scenes</h2>
       <ul>
-      <li><a href="/scenes/dance/">Dance</a> <span class="mono">55.5s</span> &middot; two performers</li>
-      <li><a href="/scenes/dance-drag-dancefloor/">Dance drag dancefloor</a> <span class="mono">67.9s</span> &middot; two performers</li>
-      <li><a href="/scenes/dance-together/">Dance together</a> <span class="mono">92.3s</span> &middot; two performers</li>
-      <li><a href="/scenes/feeling-it/">Feeling it</a> <span class="mono">43.9s</span></li>
-      <li><a href="/scenes/fist-pump/">Fist pump</a> <span class="mono">106.9s</span> &middot; two performers</li>
-      <li><a href="/scenes/groove/">Groove</a> <span class="mono">39.5s</span></li>
-      <li><a href="/scenes/party/">Party</a> <span class="mono">63.6s</span></li>
-      <li><a href="/scenes/selfie/">Selfie</a> <span class="mono">86.0s</span> &middot; two performers</li>
-      <li><a href="/scenes/sway/">Sway</a> <span class="mono">35.6s</span></li>
+      <li><button type="button" class="play" data-clips="dance01 danceo2" data-title="Dance"><span class="tri" aria-hidden="true"></span>Play</button><a href="/scenes/dance/">Dance</a> <span class="mono">55.5s</span> &middot; two performers</li>
+      <li><button type="button" class="play" data-clips="dancedrag01 dancedrag02" data-title="Dance drag dancefloor"><span class="tri" aria-hidden="true"></span>Play</button><a href="/scenes/dance-drag-dancefloor/">Dance drag dancefloor</a> <span class="mono">67.9s</span> &middot; two performers</li>
+      <li><button type="button" class="play" data-clips="dancetogether01 dancetogether02" data-title="Dance together"><span class="tri" aria-hidden="true"></span>Play</button><a href="/scenes/dance-together/">Dance together</a> <span class="mono">92.3s</span> &middot; two performers</li>
+      <li><button type="button" class="play" data-clips="feelingit01" data-title="Feeling it"><span class="tri" aria-hidden="true"></span>Play</button><a href="/scenes/feeling-it/">Feeling it</a> <span class="mono">43.9s</span></li>
+      <li><button type="button" class="play" data-clips="fistpump01 fistpump02" data-title="Fist pump"><span class="tri" aria-hidden="true"></span>Play</button><a href="/scenes/fist-pump/">Fist pump</a> <span class="mono">106.9s</span> &middot; two performers</li>
+      <li><button type="button" class="play" data-clips="groove01" data-title="Groove"><span class="tri" aria-hidden="true"></span>Play</button><a href="/scenes/groove/">Groove</a> <span class="mono">39.5s</span></li>
+      <li><button type="button" class="play" data-clips="party01" data-title="Party"><span class="tri" aria-hidden="true"></span>Play</button><a href="/scenes/party/">Party</a> <span class="mono">63.6s</span></li>
+      <li><button type="button" class="play" data-clips="selfie01 selfie02" data-title="Selfie"><span class="tri" aria-hidden="true"></span>Play</button><a href="/scenes/selfie/">Selfie</a> <span class="mono">86.0s</span> &middot; two performers</li>
+      <li><button type="button" class="play" data-clips="sway02" data-title="Sway"><span class="tri" aria-hidden="true"></span>Play</button><a href="/scenes/sway/">Sway</a> <span class="mono">35.6s</span></li>
       </ul>
     </article>
 
   </main>
   <footer class="doc-foot"><a href="/">Back to MocapWork</a></footer>
+  <script type="module" src="/preview/scene.js"></script>
 </body>
 </html>

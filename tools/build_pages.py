@@ -22,6 +22,27 @@ BASE = "https://mocapwork.com"
 BRAND = "MocapWork"
 
 
+#: three is loaded the same way and from the same version as the home page, so a visitor who
+#: has seen the hero already has it cached by the time a product page needs it.
+STAGE_HEAD = """
+  <script type="importmap">
+  { "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.min.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+  } }
+  </script>"""
+STAGE_TAIL = '\n  <script type="module" src="/preview/scene.js"></script>'
+
+
+def stage(clips="", title=""):
+    """The panel the motion plays in. Without JavaScript it is simply not there."""
+    attrs = ""
+    if clips:
+        attrs = f' data-clips="{esc(clips)}" data-title="{esc(title)}"'
+    return (f'    <div class="stage-panel" id="scene-stage"{attrs}></div>\n'
+            '    <p class="stage-note mono" id="stage-note">Loading the capture\u2026</p>\n')
+
+
 def esc(s):
     return html.escape(str(s), quote=True)
 
@@ -30,7 +51,7 @@ def money(cents):
     return f"{cents / 100:,.2f}"
 
 
-def page(title, description, path, body, ld=None, extra_head=""):
+def page(title, description, path, body, ld=None, extra_head="", scripts=""):
     """One page. path is the URL path, e.g. /packs/gallery/."""
     url = BASE + path
     blocks = ""
@@ -59,7 +80,7 @@ def page(title, description, path, body, ld=None, extra_head=""):
   <main class="doc-main">
 {body}
   </main>
-  <footer class="doc-foot"><a href="/">Back to {BRAND}</a></footer>
+  <footer class="doc-foot"><a href="/">Back to {BRAND}</a></footer>{scripts}
 </body>
 </html>
 """
@@ -82,16 +103,19 @@ def scene_body(scene, pack):
             "recording are included, exported one file each and synced to the frame. They are "
             "not two takes edited to look like a scene.</p>" if both else
             "<p>A single performer.</p>")
+    clips = " ".join(c["id"] for c in scene["clips"])
     return f"""    <article>
       <p class="eyebrow mono">{esc(pack["title"])} pack</p>
       <h1>{esc(scene["title"])}</h1>
+{stage(clips, scene["title"])}
       {note}
       <p>{scene["performers"]} file{"s" if both else ""}, {scene["seconds"]:.1f} seconds in
          all. FBX, cleaned with Bonsai, with the cleaning report for every take.</p>
-      <p><a class="btn btn-solid" href="/preview/?motion={esc(scene["watch_id"])}">Watch it in
-         the viewer</a></p>
-      <p>It loads on our own capture mannequin, in the suit it was shot in. You can drop your
-         own character in and watch the scene on that instead, before you buy anything.</p>
+      <p>That is our own capture mannequin, in the suit it was shot in. To watch the same
+         scene on <em>your</em> character, open it in the full viewer and drop in any rigged
+         humanoid you have &mdash; FBX, GLB, glTF or VRM.</p>
+      <p><a class="btn btn-solid" href="/preview/?motion={esc(scene["watch_id"])}">Open in the
+         full viewer</a></p>
       <h2>What is in it</h2>
       <ul>
 {rows}      </ul>
@@ -107,13 +131,17 @@ def pack_body(pack):
     secs = sum(s["seconds"] for s in scenes)
     pairs = sum(1 for s in scenes if s["performers"] > 1)
     rows = "".join(
-        f'      <li><a href="/scenes/{esc(s["slug"])}/">{esc(s["title"])}</a> '
+        f'      <li><button type="button" class="play" data-clips="'
+        f'{esc(" ".join(c["id"] for c in s["clips"]))}" data-title="{esc(s["title"])}">'
+        f'<span class="tri" aria-hidden="true"></span>Play</button>'
+        f'<a href="/scenes/{esc(s["slug"])}/">{esc(s["title"])}</a> '
         f'<span class="mono">{s["seconds"]:.1f}s</span>'
         f'{" &middot; two performers" if s["performers"] > 1 else ""}</li>\n' for s in scenes)
     return f"""    <article>
       <p class="eyebrow mono">Pack</p>
       <h1>{esc(pack["title"])}</h1>
       <p>{esc(pack["blurb"])}</p>
+{stage()}
       <p>{len(scenes)} scenes, {clips} animations, {secs / 60:.1f} minutes.
          {pairs} of the scenes have two performers captured together.
          ${money(pack["price_cents"])}.</p>
@@ -151,7 +179,8 @@ def main():
                          "url": f"{BASE}/packs/{pack['slug']}/"}}
         urls.append(write(f"/packs/{pack['slug']}/", page(
             f"{pack['title']} mocap pack — {clips} animations | {BRAND}",
-            desc, f"/packs/{pack['slug']}/", pack_body(pack), ld)))
+            desc, f"/packs/{pack['slug']}/", pack_body(pack), ld,
+            extra_head=STAGE_HEAD, scripts=STAGE_TAIL)))
 
         for s in pack["scenes"]:
             both = s["performers"] > 1
@@ -175,7 +204,8 @@ def main():
                      else f"{s['title']} — mocap animation | {BRAND}")
             urls.append(write(f"/scenes/{s['slug']}/",
                               page(title, sdesc, f"/scenes/{s['slug']}/",
-                                   scene_body(s, pack), sld)))
+                                   scene_body(s, pack), sld,
+                                   extra_head=STAGE_HEAD, scripts=STAGE_TAIL)))
 
     # the hub
     live = [p for p in packs if p["scenes"]]

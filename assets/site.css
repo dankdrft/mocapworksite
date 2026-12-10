@@ -293,3 +293,15 @@ footer{padding:60px 0 34px}
 .doc-main a:not(.btn):not(li a){color:var(--accent)}
 .doc-foot{border-top:1px solid var(--line);padding:var(--pad);color:var(--text-3)}
 .doc-foot a:hover{color:var(--accent)}
+
+/* ---- the motion on the product pages ---------------------------------- */
+/* The page sells a performance. A list of filenames does not show one, so the
+   scene plays here and the words come after it. */
+.stage-panel{height:clamp(320px,52vh,560px);margin:0 0 .5em;border:1px solid var(--line);background:linear-gradient(180deg,var(--surface) 0%,var(--ink) 100%);position:relative;touch-action:none}
+.stage-panel canvas{display:block;width:100%;height:100%}
+.stage-note{color:var(--text-3);font-family:var(--mono);font-size:12px;margin:0 0 2em}
+.doc-main li .play{display:inline-flex;align-items:center;gap:.5em;background:transparent;border:1px solid var(--line-2);color:var(--text-2);font-family:var(--mono);font-size:11px;letter-spacing:.1em;text-transform:uppercase;padding:.42em .75em;cursor:pointer}
+.doc-main li .play:hover{border-color:var(--accent);color:var(--accent)}
+.doc-main li .play.on{border-color:var(--accent);color:var(--ink);background:var(--accent)}
+.doc-main li .play .tri{width:0;height:0;border-left:6px solid currentColor;border-top:4px solid transparent;border-bottom:4px solid transparent}
+@media (max-width:600px){.doc-main li{gap:.5em}.doc-main li .play{order:-1}}
