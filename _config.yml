@@ -4,3 +4,4 @@ exclude:
   - README.md
   - supabase
   - testdata
+  - tools

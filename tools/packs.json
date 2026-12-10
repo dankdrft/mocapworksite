@@ -1,0 +1,34 @@
+{
+  "_note": "The one place packs are defined. supabase/build_store_seed.py writes the store rows from this, tools/build_pages.py writes the pages. Editing it in two places is how they drift.",
+  "packs": [
+    {
+      "slug": "gallery",
+      "title": "Gallery",
+      "price_cents": 3900,
+      "blurb": "A day in a gallery: visitors arriving, browsing, debating a piece, sketching, crouching to read a label. Most of it is two people in the volume at once.",
+      "prefixes": ["artgallerymonday", "artgallerymondaya", "artgallerymondayb", "artlook", "artwalk", "artsolo", "artexplo", "artsquat", "arttogether", "arttog", "artchat", "arteval", "artevaltog", "purple", "sketch"]
+    },
+    {
+      "slug": "dancefloor",
+      "title": "Dancefloor",
+      "price_cents": 900,
+      "blurb": "Club floor: dancing together, dragging a friend on, grooving, swaying, fist pumps and a selfie.",
+      "prefixes": ["dancetogether", "dancedrag", "danceo", "dance", "party", "feelingit", "groove", "sway", "fistpump", "selfie"]
+    },
+    {
+      "slug": "security",
+      "title": "Security",
+      "price_cents": 700,
+      "blurb": "A guard on a door: idling, walking the line, challenging someone, drawing, and an arrest played by both sides.",
+      "prefixes": ["secidle", "secchallenge", "secwalk", "secarrest", "secdraw", "secgun", "secvosh"]
+    },
+    {
+      "slug": "everyday",
+      "title": "Everyday",
+      "price_cents": 900,
+      "blurb": "The ordinary beats a scene needs between the big ones: standing, getting up, sitting and talking, a phone, a camera, a game of darts.",
+      "prefixes": ["standidle", "idle", "getup", "sitchat", "camera", "phone", "cross", "darts"]
+    }
+  ],
+  "hold": ["mocaplist", "childlook", "scope", "serialkiller", "samnoesgoes"]
+}

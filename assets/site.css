@@ -274,3 +274,22 @@ footer{padding:60px 0 34px}
   .ticker,.status .pulse,.live-head .pulse{animation:none}
   .hero-stage,.live,.live-head .chev::after{transition:none}
 }
+
+/* ---- generated pages: packs and scenes -------------------------------- */
+/* Square, dark, and built from the same variables as the rest of the site.
+   Written by tools/build_pages.py; nothing here is used by index.html. */
+.doc-top{border-bottom:1px solid var(--line);padding:0 var(--pad);height:var(--head);display:flex;align-items:center;font-family:var(--display);font-weight:700;letter-spacing:.02em}
+.doc-main{max-width:760px;margin:0 auto;padding:calc(var(--pad) * 1.4) var(--pad) var(--pad)}
+.doc-main h1{font-family:var(--display);font-size:clamp(28px,5vw,42px);line-height:1.12;margin:.1em 0 .6em}
+.doc-main h2{font-family:var(--display);font-size:20px;margin:2em 0 .6em;padding-bottom:.4em;border-bottom:1px solid var(--line)}
+.doc-main p{color:var(--text-2);margin:0 0 1em}
+.doc-main p strong{color:var(--text)}
+.doc-main .eyebrow{color:var(--text-3);font-size:12px;letter-spacing:.14em;text-transform:uppercase;margin-bottom:.6em}
+.doc-main ul{list-style:none;padding:0;margin:0 0 1.4em;border-top:1px solid var(--line)}
+.doc-main li{border-bottom:1px solid var(--line);padding:.7em 0;color:var(--text-2);display:flex;gap:.8em;flex-wrap:wrap;align-items:baseline}
+.doc-main li a{color:var(--text)}
+.doc-main li a:hover{color:var(--accent)}
+.doc-main .mono{font-family:var(--mono);font-size:12.5px;color:var(--text-3)}
+.doc-main a:not(.btn):not(li a){color:var(--accent)}
+.doc-foot{border-top:1px solid var(--line);padding:var(--pad);color:var(--text-3)}
+.doc-foot a:hover{color:var(--accent)}

@@ -20,3 +20,6 @@ testdata/
 preview/motions/artcut*.json
 preview/motions/voshartlook*.json
 preview/motions/voshtablewalk*.json
+
+# the before/after comparison folder: working material, never the website
+preview/_cmp/

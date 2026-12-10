@@ -1,0 +1,6 @@
+User-agent: *
+Allow: /
+# the viewer and the staff page carry their own noindex; they are left
+# crawlable so that tag can actually be read
+
+Sitemap: https://mocapwork.com/sitemap.xml
