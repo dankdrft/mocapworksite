@@ -85,3 +85,65 @@ end $$;
 drop trigger if exists custom_requests_email on public.custom_requests;
 create trigger custom_requests_email after insert on public.custom_requests
   for each row execute function public.email_new_request();
+
+-- ------------------------------------------------- holding back a flood ---
+-- The form is open to anyone with curl: the insert policy is `with check`
+-- only, and every row fires an email. Nothing stopped a loop from filling the
+-- table and the inbox, and burning the Resend quota on the way.
+--
+-- Two caps, deliberately different in kind. A single address is stopped
+-- outright, because the same person sending four requests in an hour is a
+-- script. Beyond that the row is still saved and only the *email* is held,
+-- because a real customer's request is worth keeping even in the middle of an
+-- attack, and the staff page shows it either way. Losing a request is worse
+-- than a late email.
+create or replace function public.custom_requests_guard() returns trigger
+language plpgsql security definer set search_path = '' as $$
+declare recent int;
+begin
+  select count(*) into recent
+    from public.custom_requests
+   where lower(email) = lower(new.email)
+     and created_at > now() - interval '1 hour';
+  if recent >= 3 then
+    raise exception 'too many requests from this address in the last hour'
+      using errcode = '53400';
+  end if;
+  return new;
+end $$;
+
+drop trigger if exists custom_requests_rate on public.custom_requests;
+create trigger custom_requests_rate before insert on public.custom_requests
+  for each row execute function public.custom_requests_guard();
+
+create or replace function public.email_new_request() returns trigger
+language plpgsql security definer set search_path = '' as $$
+declare sent int;
+begin
+  select count(*) into sent
+    from public.custom_requests
+   where notified_at > now() - interval '1 hour';
+  if sent >= 20 then
+    update public.custom_requests
+       set notify_error = 'held: more than 20 notifications went out in the last hour'
+     where id = new.id;
+    return new;
+  end if;
+  begin
+    perform net.http_post(
+      url  := 'https://xvrhovcrxqgxjgiluwlu.supabase.co/functions/v1/notify-request',
+      body := jsonb_build_object('id', new.id)
+    );
+  exception when others then
+    null;   -- a mail problem must never stop a request being saved
+  end;
+  return new;
+end $$;
+
+-- Requests that came in and were never emailed, for whatever reason. The one
+-- list worth looking at after a quiet week.
+create or replace view public.requests_unnotified as
+  select id, created_at, name, email, project_type, budget_range, notify_error
+    from public.custom_requests
+   where notified_at is null and handled_at is null
+   order by created_at desc;
